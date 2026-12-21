@@ -12,6 +12,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useAuth } from '../../../contexts/AuthContext';
+import { readAndStripQueryToken } from '../../../utils/urlToken';
 
 const apiUrl = process.env.REACT_APP_API_URL;
 
@@ -24,8 +25,7 @@ const VerifyProfileUpdate: React.FC = () => {
   const [status, setStatus] = useState<VerifyStatus>('pending');
 
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const token = params.get('token');
+    const token = readAndStripQueryToken(location.search);
 
     if (!token) {
       setStatus('invalid');
@@ -36,8 +36,7 @@ const VerifyProfileUpdate: React.FC = () => {
       try {
         await axios.post(`${apiUrl}/users/verify-profile`, { token });
         setStatus('success');
-      } catch (error) {
-        console.error('verifyProfileUpdate error:', error);
+      } catch {
         setStatus('error');
       }
     };
@@ -80,7 +79,7 @@ const VerifyProfileUpdate: React.FC = () => {
           {status === 'invalid' && (
             <Box sx={{ mt: 2 }}>
               <Alert severity="error" sx={{ mb: 3 }}>
-                認証リンクが不正です。URLに token が含まれているか確認してください。
+                認証リンクが不正です。メールのリンクから再度お試しください。
               </Alert>
               <Button variant="outlined" size="large" onClick={handleMainAction} fullWidth>
                 {isLoggedIn ? 'プロフィールへ戻る' : 'ログインページへ'}
@@ -93,8 +92,8 @@ const VerifyProfileUpdate: React.FC = () => {
               <Alert severity="error" sx={{ mb: 3 }}>
                 認証に失敗しました。リンクの有効期限切れ、または既に認証済みの可能性があります。
               </Alert>
-              <Button variant="outlined" size="large" onClick={() => window.location.reload()} fullWidth>
-                リトライ
+              <Button variant="outlined" size="large" onClick={handleMainAction} fullWidth>
+                {isLoggedIn ? 'プロフィールへ戻る' : 'ログインページへ'}
               </Button>
             </Box>
           )}

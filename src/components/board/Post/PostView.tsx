@@ -26,7 +26,8 @@ export interface Post  {
 };
 
 interface Props {
-  threadId?: number;
+  threadId?: number | string;
+  categoryId?: number;
   limit?: number;
   offset?: number;
 }
@@ -48,7 +49,7 @@ const fetchCurrentUser = async (): Promise<string> => {
 };
 
 const fetchPosts = async (
-  threadId: number,
+  threadId: number | string,
   limit: number,
   offset: number
 ): Promise<Post[]> => {
@@ -67,7 +68,7 @@ const fetchPosts = async (
 };
 
 const PostView = forwardRef<PostViewHandle, Props>(
-  ({ threadId, limit = 5, offset = 0 }, ref) => {
+  ({ threadId, categoryId = 1, limit = 5, offset = 0 }, ref) => {
 
   const { showNotification } = useNotification();
   const queryClient = useQueryClient();
@@ -105,15 +106,14 @@ const PostView = forwardRef<PostViewHandle, Props>(
   );
 
   const deletePostMutation = useMutation({
-    mutationFn: async (params: { postId: number; userId: string }) => {
+    mutationFn: async (postId: number) => {
       await axios.delete(`${apiUrl}/posts/`, {
         withCredentials: true,
         headers: {
           'Content-Type': 'application/json',
         },
         data: {
-          post_id: params.postId,
-          user_id: params.userId,
+          post_id: postId,
         },
       });
     },
@@ -126,18 +126,17 @@ const PostView = forwardRef<PostViewHandle, Props>(
         await queryClient.invalidateQueries({ queryKey: ['posts'] });
       }
     },
-    onError: (error) => {
-      console.error('Error deleting post:', error);
+    onError: () => {
       setDeleteError('投稿の削除に失敗しました');
     },
   });
 
-  const deletePost = (postId: number, userId: string) => {
+  const deletePost = (postId: number) => {
     if (!window.confirm('この投稿を削除してもよろしいですか？')) {
       return;
     }
 
-    deletePostMutation.mutate({ postId, userId });
+    deletePostMutation.mutate(postId);
   };
 
   const filteredPosts = useMemo(() => {
@@ -220,7 +219,7 @@ const PostView = forwardRef<PostViewHandle, Props>(
                       color="error"
                       size="small"
                       disabled={deletePostMutation.isPending}
-                      onClick={() => deletePost(post.post_id, post.user_id)}
+                      onClick={() => deletePost(post.post_id)}
                       sx={{ ml: 'auto' }}
                     >
                       削除
@@ -229,7 +228,7 @@ const PostView = forwardRef<PostViewHandle, Props>(
                 </CardActions>
                 <Collapse in={openComments[post.post_id]} timeout="auto" unmountOnExit>
                   <CardContent>
-                    <Comment postId={post.post_id} />
+                    <Comment postId={post.post_id} categoryId={categoryId} />
                   </CardContent>
                 </Collapse>
               </Card>

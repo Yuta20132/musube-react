@@ -15,19 +15,19 @@
     "@types/node": "^16.18.104",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
-    "axios": "^1.7.3",
+    "axios": "^1.22.0",
     "framer-motion": "^12.4.7",
     "motion": "^12.4.7",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.26.1",
+    "react-router-dom": "^6.30.6",
     "react-scripts": "5.0.1",
     "typescript": "^4.9.5",
     "web-vitals": "^2.1.4"
   },
   "scripts": {
     "start": "react-scripts start",
-    "build": "react-scripts build",
+    "build": "node -e \"process.env.GENERATE_SOURCEMAP='false'; require('child_process').execSync('react-scripts build', {stdio:'inherit', env: process.env});\"",
     "test": "react-scripts test",
     "eject": "react-scripts eject"
   },

@@ -6,7 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { validateAndSanitizePost } from '../../../utils/validation';
 import { useNotification } from '../../../contexts/NotificationContext';
 type Props = {
-    getThreadId: number;
+    getThreadId: number | string;
     categoryId?: number;
     onPostSuccess?: () => void;
 }
@@ -22,7 +22,7 @@ const PostForm: React.FC<Props> = ({ getThreadId, categoryId = 1, onPostSuccess 
         mutationFn: async (payload: {
             title: string;
             content: string;
-            thread_id: number;
+            thread_id: number | string;
             category_id: number;
         }) => {
             await axios.post(`${apiUrl}/posts/`, payload, {

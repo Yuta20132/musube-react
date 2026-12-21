@@ -83,7 +83,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await apiClient.post('/users/logout/', {});
     } catch (error) {
       // ログアウト時のエラーは無視（ネットワークエラーなど）
-      console.warn('Logout request failed, but proceeding with local logout');
+      if (process.env.NODE_ENV === 'development') {
+        console.warn('Logout request failed, but proceeding with local logout');
+      }
     } finally {
       setIsLoggedIn(false);
       setUserCategoryId(null);

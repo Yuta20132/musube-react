@@ -60,7 +60,6 @@ const Register: React.FC = () => {
     const [activeStep, setActiveStep] = useState(0);
     const steps = ['基本情報', '個人情報', '認証情報'];
     const [showPasswords, setShowPasswords] = useState<boolean>(false);
-    console.log(error)
     // フォームの入力値が変更された時に呼び出されるハンドラー。
     const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
         setFormData({
@@ -167,8 +166,7 @@ const Register: React.FC = () => {
             });
             //ページ遷移（メールアドレスを状態として渡す）
             navigate('/send-mail', { state: { email } })
-        } catch (error) {
-            console.error('登録エラー:', error);
+        } catch {
             setError('登録中にエラーが発生しました。もう一度お試しください。');
         }
     };

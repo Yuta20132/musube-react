@@ -233,8 +233,8 @@ const UserProfile: React.FC = () => {
 
       setUserProfile(nextProfile);
       setInitialProfile(nextProfile);
-    } catch (error) {
-      console.error('fetchData error:', error);
+    } catch {
+      // 取得失敗時は既存の空表示のままにする
     } finally {
       if (showSpinner) {
         setLoading(false);
@@ -322,8 +322,7 @@ const UserProfile: React.FC = () => {
       await sendUpdateRequest(payload);
       await fetchData(false);
       alert('プロフィールを更新しました。');
-    } catch (error) {
-      console.error('handleSaveNonVerificationChanges error:', error);
+    } catch {
       alert('プロフィールの更新に失敗しました。時間をおいて再度お試しください。');
     } finally {
       setSavingNonVerification(false);
@@ -351,8 +350,7 @@ const UserProfile: React.FC = () => {
       await sendUpdateRequest({ email: nextEmail });
       await fetchData(false);
       setEmailUpdateMessage('確認メールを送信しました。メールをご確認ください。');
-    } catch (error) {
-      console.error('handleSaveEmailChange error:', error);
+    } catch {
       setEmailUpdateMessage(null);
       alert('メールアドレスの更新に失敗しました。時間をおいて再度お試しください。');
     } finally {
@@ -376,8 +374,7 @@ const UserProfile: React.FC = () => {
       await sendUpdateRequest({ category_id: userProfile.categoryId });
       await fetchData(false);
       setCategoryUpdateMessage('確認メールを送信しました。メールをご確認ください。');
-    } catch (error) {
-      console.error('handleSaveCategoryChange error:', error);
+    } catch {
       setCategoryUpdateMessage(null);
       alert('会員種別の更新に失敗しました。時間をおいて再度お試しください。');
     } finally {

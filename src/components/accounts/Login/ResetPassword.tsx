@@ -14,6 +14,7 @@ import {
 } from '@mui/material';
 import { useLocation, useNavigate } from "react-router-dom";
 import axios from 'axios';
+import { readAndStripQueryToken } from '../../../utils/urlToken';
 import LockResetIcon from '@mui/icons-material/LockReset';
 import LockIcon from '@mui/icons-material/Lock';
 import VisibilityIcon from '@mui/icons-material/Visibility';
@@ -41,7 +42,7 @@ const ResetPassword: React.FC = () => {
     const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
     const navigate = useNavigate();
-    const token = new URLSearchParams(location.search).get('token');
+    const [token] = useState(() => readAndStripQueryToken(location.search));
 
     const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
         setFormData({
@@ -101,9 +102,8 @@ const ResetPassword: React.FC = () => {
                 navigate('/login');
             }, 3000);
             
-        } catch (error: any) {
-            console.error(error);
-            setMessage({ type: 'error', text: error.response?.data?.message || 'パスワードの再設定に失敗しました。再度お試しください。' });
+        } catch {
+            setMessage({ type: 'error', text: 'パスワードの再設定に失敗しました。再度お試しください。' });
         } finally {
             setLoading(false);
         }

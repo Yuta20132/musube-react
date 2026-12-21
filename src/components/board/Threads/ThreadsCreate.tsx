@@ -67,8 +67,7 @@ const ThreadsCreate: React.FC<ThreadsCreateForm> = ({
       await queryClient.invalidateQueries({ queryKey: ['threads'] });
       onThreadSuccess?.();
     },
-    onError: (error) => {
-      console.error('スレッド作成時のエラー:', error);
+    onError: () => {
       showNotification('スレッドの作成に失敗しました', 'error');
     },
   });

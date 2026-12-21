@@ -7,7 +7,6 @@ import { useNotification } from '../../../contexts/NotificationContext';
 interface CommentFormProps {
   postId: number;
   categoryId: number;
-  userId?: string;
   onCommentSuccess?: () => void;
 }
 
@@ -15,8 +14,7 @@ const apiUrl = process.env.REACT_APP_API_URL;
 
 const CommentForm: React.FC<CommentFormProps> = ({
   postId,
-  categoryId = 1,
-  userId,
+  categoryId,
   onCommentSuccess, 
 }) => {
   const { showNotification } = useNotification();
@@ -31,7 +29,6 @@ const CommentForm: React.FC<CommentFormProps> = ({
           post_id: postId,
           category_id: categoryId,
           content: commentContent,
-          user_id: userId,
         },
         {
           headers: {
@@ -47,8 +44,7 @@ const CommentForm: React.FC<CommentFormProps> = ({
       await queryClient.invalidateQueries({ queryKey: ['comments', postId] });
       onCommentSuccess?.();
     },
-    onError: (error) => {
-      console.error('Error posting comment:', error);
+    onError: () => {
       showNotification('コメントの投稿に失敗しました', 'error');
     },
   });
