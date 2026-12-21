@@ -34,7 +34,7 @@ interface ListItem {
 }
 
 const SideBar: React.FC<SideBarProps> = ({ open, onClose }) => {
-  const { isLoggedIn, userCategoryId } = useAuth();
+  const { isLoggedIn, userCategoryId, isAdmin } = useAuth();
 
   const boardIconMap: Record<CategoryId, React.ReactElement> = {
     1: <ForumIcon />,
@@ -56,6 +56,7 @@ const SideBar: React.FC<SideBarProps> = ({ open, onClose }) => {
     ? [
         { text: 'プロフィール', path: '/profile', icon: <PersonIcon /> },
         { text: 'ユーザ検索', path: '/user-search', icon: <SearchIcon /> },
+        ...(isAdmin ? [{ text: '所属申請', path: '/admin/category-requests', icon: <SettingsIcon /> }] : []),
         { text: 'ポリシー', path: '/policy', icon: <GavelIcon /> },
       ]
     : [{ text: 'ポリシー', path: '/policy', icon: <GavelIcon /> }];

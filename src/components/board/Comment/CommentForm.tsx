@@ -3,11 +3,11 @@ import axios from 'axios';
 import { TextField, Button, Box } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNotification } from '../../../contexts/NotificationContext';
+import { toApiCategoryId } from '../../../utils/categoryAccess';
 
 interface CommentFormProps {
   postId: number;
   categoryId: number;
-  userId?: string;
   onCommentSuccess?: () => void;
 }
 
@@ -15,8 +15,7 @@ const apiUrl = process.env.REACT_APP_API_URL;
 
 const CommentForm: React.FC<CommentFormProps> = ({
   postId,
-  categoryId = 1,
-  userId,
+  categoryId,
   onCommentSuccess, 
 }) => {
   const { showNotification } = useNotification();
@@ -29,9 +28,8 @@ const CommentForm: React.FC<CommentFormProps> = ({
         `${apiUrl}/comments`,
         {
           post_id: postId,
-          category_id: categoryId,
+          category_id: toApiCategoryId(categoryId) ?? categoryId,
           content: commentContent,
-          user_id: userId,
         },
         {
           headers: {
@@ -48,8 +46,11 @@ const CommentForm: React.FC<CommentFormProps> = ({
       onCommentSuccess?.();
     },
     onError: (error) => {
-      console.error('Error posting comment:', error);
-      showNotification('コメントの投稿に失敗しました', 'error');
+      const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+      showNotification(
+        status === 404 ? '指定された投稿が見つかりません' : 'コメントの投稿に失敗しました',
+        'error'
+      );
     },
   });
 

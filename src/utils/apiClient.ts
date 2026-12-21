@@ -1,4 +1,5 @@
 import axios, { AxiosInstance, InternalAxiosRequestConfig } from 'axios';
+import { redirectToLoginAfterUnauthorized, shouldRedirectToLogin } from './sessionExpiry';
 
 const apiUrl = process.env.REACT_APP_API_URL;
 
@@ -47,17 +48,20 @@ apiClient.interceptors.response.use(
   },
   (error) => {
     // CSRFエラーの場合の処理
-    if (error.response?.status === 403 && error.response?.data?.detail?.includes('CSRF')) {
+    if (
+      process.env.NODE_ENV === 'development' &&
+      error.response?.status === 403 &&
+      error.response?.data?.detail?.includes('CSRF')
+    ) {
       console.warn('CSRF token validation failed. Please refresh the page.');
-      // 必要に応じてページリロードやトークン再取得の処理を追加
     }
     
-    // 本番環境では詳細なエラー情報をコンソールに出力しない
     if (process.env.NODE_ENV === 'development') {
       console.error('API Error:', error);
-    } else {
-      // 本番環境では一般的なエラーメッセージのみ
-      console.error('An error occurred while processing your request.');
+    }
+
+    if (error.response?.status === 401 && shouldRedirectToLogin(String(error.config?.url ?? ''))) {
+      redirectToLoginAfterUnauthorized();
     }
     
     return Promise.reject(error);

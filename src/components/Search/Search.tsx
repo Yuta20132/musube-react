@@ -5,7 +5,6 @@ import {
   Button,
   Card,
   CardContent,
-  Chip,
   CircularProgress,
   Container,
   Grid,
@@ -16,12 +15,8 @@ import {
   Typography,
 } from '@mui/material';
 import {
-  AdminPanelSettings as AdminPanelSettingsIcon,
-  Business as BusinessIcon,
   ChevronRight as ChevronRightIcon,
-  LocalHospital as LocalHospitalIcon,
   Person as PersonIcon,
-  School as SchoolIcon,
   Search as SearchIcon,
 } from '@mui/icons-material';
 import apiClient from '../../utils/apiClient';
@@ -31,11 +26,6 @@ import { SearchResult } from './SearchTypes';
 interface SearchApiRow {
   id?: unknown;
   user_name?: unknown;
-  category?: unknown;
-  first_name?: unknown;
-  last_name?: unknown;
-  institution?: unknown;
-  description?: unknown;
 }
 
 interface SearchApiResponse {
@@ -43,69 +33,14 @@ interface SearchApiResponse {
   rows?: SearchApiRow[];
 }
 
-const normalizeCategory = (category: string): string => {
-  const value = category.trim();
-  if (!value) return '一般';
-  if (value.includes('大学') || value.includes('研究') || value === 'Academic') return '大学・研究所';
-  if (value.includes('企業') || value === 'Corporate') return '企業';
-  if (value.includes('医') || value === 'Medical') return '医者';
-  if (value.includes('管理') || value === 'Admin' || value === 'Administrator') return '管理者';
-  if (value === 'General') return '一般';
-  return value;
-};
-
-const getCategoryIcon = (category: string) => {
-  if (category.includes('大学') || category.includes('研究')) return <SchoolIcon fontSize="small" />;
-  if (category.includes('企業')) return <BusinessIcon fontSize="small" />;
-  if (category.includes('医')) return <LocalHospitalIcon fontSize="small" />;
-  if (category.includes('管理')) return <AdminPanelSettingsIcon fontSize="small" />;
-  return <PersonIcon fontSize="small" />;
-};
-
 const toSearchResult = (row: SearchApiRow, index: number): SearchResult => {
   const userName = String(row.user_name ?? '').trim();
-  const firstName = String(row.first_name ?? '').trim();
-  const lastName = String(row.last_name ?? '').trim();
-  const category = normalizeCategory(String(row.category ?? ''));
   const fallbackId = `${userName || 'user'}-${index}`;
 
   return {
     id: String(row.id ?? fallbackId),
     userName,
-    firstName,
-    lastName,
-    category,
-    institution: String(row.institution ?? '').trim(),
-    description: String(row.description ?? '').trim(),
   };
-};
-
-const getDisplayName = (result: SearchResult): string =>
-  `${result.lastName} ${result.firstName}`.trim() || result.userName || '未設定ユーザー';
-
-const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-const highlightText = (text: string, query: string) => {
-  const normalizedQuery = query.trim();
-  if (!normalizedQuery || !text) return text;
-  const chunks = text.split(new RegExp(`(${escapeRegExp(normalizedQuery)})`, 'gi'));
-  return (
-    <>
-      {chunks.map((chunk, idx) =>
-        chunk.toLowerCase() === normalizedQuery.toLowerCase() ? (
-          <Box
-            key={`${chunk}-${idx}`}
-            component="mark"
-            sx={{ backgroundColor: 'transparent', color: 'primary.main', fontWeight: 700 }}
-          >
-            {chunk}
-          </Box>
-        ) : (
-          <React.Fragment key={`${chunk}-${idx}`}>{chunk}</React.Fragment>
-        )
-      )}
-    </>
-  );
 };
 
 const Search: React.FC = () => {
@@ -122,12 +57,7 @@ const Search: React.FC = () => {
   const resultCount = rowCount ?? results.length;
 
   const sortedResults = useMemo(
-    () =>
-      [...results].sort((a, b) => {
-        const aName = `${a.lastName}${a.firstName}${a.userName}`;
-        const bName = `${b.lastName}${b.firstName}${b.userName}`;
-        return aName.localeCompare(bName, 'ja');
-      }),
+    () => [...results].sort((a, b) => a.userName.localeCompare(b.userName, 'ja')),
     [results]
   );
 
@@ -136,7 +66,7 @@ const Search: React.FC = () => {
     const trimmed = username.trim();
 
     if (!trimmed) {
-      setError('usernameがありません');
+      setError('ユーザー名を入力してください。');
       setResults([]);
       setRowCount(0);
       setSubmittedQuery('');
@@ -149,7 +79,6 @@ const Search: React.FC = () => {
     try {
       const response = await apiClient.get<SearchApiResponse>('/users/search', {
         params: { username: trimmed },
-        // bulletin_token Cookie を送るために明示
         withCredentials: true,
       });
 
@@ -161,18 +90,8 @@ const Search: React.FC = () => {
       setResults(mapped);
       setRowCount(Number.isFinite(parsedCount) ? parsedCount : mapped.length);
       setSubmittedQuery(trimmed);
-    } catch (requestError: any) {
-      const responseData = requestError?.response?.data;
-      const backendMessage =
-        typeof responseData === 'string'
-          ? responseData
-          : typeof responseData?.message === 'string'
-            ? responseData.message
-            : typeof responseData?.detail === 'string'
-              ? responseData.detail
-              : '';
-
-      setError(backendMessage || '検索中にエラーが発生しました。');
+    } catch {
+      setError('検索中にエラーが発生しました。');
       setResults([]);
       setRowCount(0);
       setSubmittedQuery(trimmed);
@@ -207,8 +126,7 @@ const Search: React.FC = () => {
           ユーザー検索
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-          `username` を部分一致で検索します。ログイン状態の Cookie を利用するため、`credentials:
-          "include"` で送信されます。
+          ユーザー名で検索します。結果にはユーザー名だけを表示します。
         </Typography>
 
         <Box component="form" onSubmit={handleSubmit} sx={{ mt: 2.5 }}>
@@ -306,7 +224,7 @@ const Search: React.FC = () => {
                   }}
                   tabIndex={0}
                   role="button"
-                  aria-label={`${getDisplayName(result)} の詳細を表示`}
+                  aria-label={`${result.userName || '未設定ユーザー'} の詳細を表示`}
                 >
                   <CardContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, height: '100%' }}>
                     <Stack direction="row" spacing={1.5} alignItems="center">
@@ -322,46 +240,14 @@ const Search: React.FC = () => {
                           flexShrink: 0,
                         }}
                       >
-                        {getCategoryIcon(result.category)}
+                        <PersonIcon fontSize="small" />
                       </Box>
                       <Box sx={{ minWidth: 0 }}>
                         <Typography variant="subtitle1" sx={{ fontWeight: 700 }} noWrap>
-                          {getDisplayName(result)}
-                        </Typography>
-                        <Typography variant="body2" color="text.secondary" noWrap>
-                          {highlightText(result.userName, submittedQuery)}
+                          {result.userName || '未設定ユーザー'}
                         </Typography>
                       </Box>
                     </Stack>
-
-                    <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>
-                      <Chip
-                        size="small"
-                        variant="outlined"
-                        icon={getCategoryIcon(result.category)}
-                        label={result.category}
-                      />
-                      <Chip
-                        size="small"
-                        variant="outlined"
-                        label={result.institution || '所属機関未設定'}
-                        sx={{ maxWidth: '100%' }}
-                      />
-                    </Stack>
-
-                    <Typography
-                      variant="body2"
-                      color="text.secondary"
-                      sx={{
-                        mt: 0.5,
-                        display: '-webkit-box',
-                        overflow: 'hidden',
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: 'vertical',
-                      }}
-                    >
-                      {result.description || '自己紹介は登録されていません。'}
-                    </Typography>
 
                     <Box
                       sx={{

@@ -6,30 +6,95 @@ import {
   Container,
   Paper,
   Stack,
-  Collapse
+  Collapse,
+  CircularProgress,
 } from '@mui/material';
 import {
   ArrowBack as ArrowBackIcon,
   Forum as ForumIcon,
   Add as AddIcon,
 } from '@mui/icons-material';
+import axios from 'axios';
+import { useQuery } from '@tanstack/react-query';
 import PostForm from '../Post/PostForm';
 import { Thread } from '../typeThreads';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import PostView from '../Post/PostView';
+import { useAuth } from '../../../contexts/AuthContext';
+import { getAccessibleCategoryIds, parseCategoryId, toApiCategoryId } from '../../../utils/categoryAccess';
+
+const apiUrl = process.env.REACT_APP_API_URL;
+
+type ThreadPostsResponse = {
+  thread_title?: string;
+  thread_description?: string;
+  rows?: unknown;
+};
+
+const fetchThreadById = async (
+  threadId: string,
+  accessibleCategoryIds: number[]
+): Promise<Thread> => {
+  const postsResponse = await axios.get<ThreadPostsResponse>(`${apiUrl}/threads/${threadId}/posts`, {
+    withCredentials: true,
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    params: {
+      limit: 1,
+      offset: 0,
+    },
+  });
+
+  let matchedThread: Thread | undefined;
+
+  for (const categoryId of accessibleCategoryIds) {
+    const listResponse = await axios.get(`${apiUrl}/threads/${toApiCategoryId(categoryId) ?? categoryId}`, {
+      withCredentials: true,
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+    const threads = Array.isArray(listResponse.data) ? (listResponse.data as Thread[]) : [];
+    matchedThread = threads.find((thread) => String(thread.id) === String(threadId));
+    if (matchedThread) {
+      break;
+    }
+  }
+
+  return {
+    id: matchedThread?.id ?? Number(threadId),
+    title: postsResponse.data.thread_title || matchedThread?.title || '',
+    description: postsResponse.data.thread_description || matchedThread?.description || '',
+    category_id: matchedThread?.category_id,
+    created_at: matchedThread?.created_at,
+    updated_at: matchedThread?.updated_at,
+    user_id: matchedThread?.user_id,
+  };
+};
 
 const ThreadsView: React.FC = () => {
-  const location = useLocation();
   const navigate = useNavigate();
+  const { id } = useParams<{ id: string }>();
+  const { userCategoryId } = useAuth();
   const [showPostForm, setShowPostForm] = useState<boolean>(false);
+  const accessibleCategoryIds = getAccessibleCategoryIds(userCategoryId);
 
-  const thread = (location.state as { thread: Thread })?.thread;
+  const {
+    data: thread,
+    isLoading,
+    isError,
+  } = useQuery({
+    queryKey: ['thread', id, accessibleCategoryIds.join(',')],
+    queryFn: () => fetchThreadById(id as string, accessibleCategoryIds),
+    enabled: Boolean(id),
+  });
 
   const handlePostSuccess = () => {
     setShowPostForm(false);
   };
 
-  if (!thread) {
+  if (!id) {
     return (
       <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <Typography variant="h6" sx={{ color: 'text.secondary' }}>
@@ -39,9 +104,31 @@ const ThreadsView: React.FC = () => {
     );
   }
 
+  if (isLoading) {
+    return (
+      <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <CircularProgress />
+      </Box>
+    );
+  }
+
+  if (isError || !thread) {
+    return (
+      <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+        <Typography variant="h6" sx={{ color: 'text.secondary' }}>
+          このスレッドを表示できません
+        </Typography>
+        <Button variant="outlined" onClick={() => navigate('/threads_page/1')}>
+          掲示板に戻る
+        </Button>
+      </Box>
+    );
+  }
+
+  const categoryId = parseCategoryId(thread.category_id) ?? 1;
+
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
-      {/* Thread Header Section */}
       <Box
         sx={(theme) => ({
           background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.secondary.main} 100%)`,
@@ -84,7 +171,7 @@ const ThreadsView: React.FC = () => {
                 variant="contained"
                 size="large"
                 startIcon={<ArrowBackIcon />}
-                onClick={() => navigate(`/threads_page/${thread.category_id ?? 1}`)}
+                onClick={() => navigate(`/threads_page/${categoryId}`)}
                 sx={{
                   bgcolor: 'white',
                   color: 'primary.main',
@@ -104,7 +191,6 @@ const ThreadsView: React.FC = () => {
       </Box>
 
       <Container maxWidth="lg" sx={{ py: 4 }}>
-        {/* Action Bar */}
         <Paper
           elevation={1}
           sx={{
@@ -141,20 +227,18 @@ const ThreadsView: React.FC = () => {
           </Stack>
         </Paper>
 
-        {/* Collapsible Post Form */}
         <Collapse in={showPostForm}>
           <Box sx={{ mb: 4 }}>
             <PostForm
-              getThreadId={thread.id}
-              categoryId={thread.category_id ?? 1}
+              getThreadId={id}
+              categoryId={categoryId}
               onPostSuccess={handlePostSuccess}
             />
           </Box>
         </Collapse>
 
-        {/* Posts Display */}
         <Box>
-          <PostView threadId={thread.id} />
+          <PostView threadId={id} categoryId={categoryId} />
         </Box>
       </Container>
     </Box>

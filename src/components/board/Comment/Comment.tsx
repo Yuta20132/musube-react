@@ -9,6 +9,7 @@ import { useNotification } from '../../../contexts/NotificationContext';
 
 interface CommentProps {
   postId: number;
+  categoryId: number;
 }
 
 const apiUrl = process.env.REACT_APP_API_URL;
@@ -41,7 +42,7 @@ const fetchComments = async (postId: number): Promise<IComment[]> => {
   }));
 };
 
-const Comment: React.FC<CommentProps> = ({ postId }) => {
+const Comment: React.FC<CommentProps> = ({ postId, categoryId }) => {
   const { showNotification } = useNotification();
   const queryClient = useQueryClient();
   const { data: currentUserId = '' } = useQuery({
@@ -64,7 +65,6 @@ const Comment: React.FC<CommentProps> = ({ postId }) => {
       await axios.delete(`${apiUrl}/comments`, {
         data: {
           comment_id: commentId,
-          user_id: currentUserId,
         },
         withCredentials: true,
         headers: {
@@ -76,8 +76,7 @@ const Comment: React.FC<CommentProps> = ({ postId }) => {
       showNotification('コメントを削除しました', 'success');
       await queryClient.invalidateQueries({ queryKey: ['comments', postId] });
     },
-    onError: (error) => {
-      console.error('Error deleting comment:', error);
+    onError: () => {
       showNotification('コメントの削除に失敗しました', 'error');
     },
   });
@@ -112,8 +111,7 @@ const Comment: React.FC<CommentProps> = ({ postId }) => {
       />
       <CommentForm
         postId={postId}
-        categoryId={1}
-        userId={currentUserId}
+        categoryId={categoryId}
       />
     </Box>
   );

@@ -22,8 +22,8 @@ const Logout = () => {
     try {
       await logout();
       navigate("/login");
-    } catch (error) {
-      console.error(error);
+    } catch {
+      // 画面上はログイン画面へ戻す。詳細は表示しない。
     }
   };
 

@@ -11,6 +11,7 @@ import {
   CircularProgress,
   Alert,
 } from '@mui/material';
+import { readAndStripQueryToken } from '../../../utils/urlToken';
 
 const apiUrl = process.env.REACT_APP_API_URL;
 
@@ -21,15 +22,18 @@ const UserActivate: React.FC = () => {
   const [activationStatus, setActivationStatus] = useState<'pending' | 'success' | 'error'>('pending');
 
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const token = params.get('token');
+    const token = readAndStripQueryToken(location.search);
 
     const activateUser = async () => {
+      if (!token) {
+        setActivationStatus('error');
+        return;
+      }
+
       try {
         await axios.post(`${apiUrl}/users/verify`, { token });
         setActivationStatus('success');
-      } catch (error) {
-        console.error(error);
+      } catch {
         setActivationStatus('error');
       }
     };
@@ -61,6 +65,9 @@ const UserActivate: React.FC = () => {
               <Alert severity="success" sx={{ mb: 3 }}>
                 アカウントが正常にアクティベートされました。
               </Alert>
+              <Alert severity="info" sx={{ mb: 3 }}>
+                企業会員または医療会員として申請した場合、メール認証のあとも管理者の承認が終わるまで所属は反映されません。承認までは一般会員として利用できます。
+              </Alert>
               <Button variant="contained" size="large" onClick={handleLoginForm} fullWidth>
                 ログインページへ
               </Button>
@@ -70,10 +77,10 @@ const UserActivate: React.FC = () => {
           {activationStatus === 'error' && (
             <Box sx={{ mt: 2 }}>
               <Alert severity="error" sx={{ mb: 3 }}>
-                アカウントのアクティベーションに失敗しました。再度お試しください。
+                アカウントのアクティベーションに失敗しました。メールのリンクから再度お試しください。
               </Alert>
-              <Button variant="outlined" size="large" onClick={() => window.location.reload()} fullWidth>
-                リトライ
+              <Button variant="outlined" size="large" onClick={handleLoginForm} fullWidth>
+                ログインページへ
               </Button>
             </Box>
           )}

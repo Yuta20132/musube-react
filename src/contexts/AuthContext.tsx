@@ -7,6 +7,7 @@ type AuthContextType = {
   isLoggedIn: boolean;
   loading: boolean;
   userCategoryId: CategoryId | null;
+  isAdmin: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   securityWarnings: string[];
@@ -16,6 +17,7 @@ const AuthContext = createContext<AuthContextType>({
   isLoggedIn: false,
   loading: true,
   userCategoryId: null,
+  isAdmin: false,
   login: async () => {},
   logout: async () => {},
   securityWarnings: [],
@@ -25,6 +27,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [loading, setLoading] = useState(true);
   const [userCategoryId, setUserCategoryId] = useState<CategoryId | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [securityWarnings, setSecurityWarnings] = useState<string[]>([]);
 
   useEffect(() => {
@@ -38,8 +41,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     (async () => {
       try {
         const response = await apiClient.get('/users/me');
+        const categoryId = resolveUserCategoryId(response.data as Record<string, unknown>);
         setIsLoggedIn(true);
-        setUserCategoryId(resolveUserCategoryId(response.data as Record<string, unknown>));
+        setUserCategoryId(categoryId);
+        setIsAdmin(Boolean(response.data?.is_admin) || categoryId === 5);
         
         // ログイン状態の場合、セッション管理を開始
         const sessionManager = SessionManager.getInstance();
@@ -51,6 +56,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } catch {
         setIsLoggedIn(false);
         setUserCategoryId(null);
+        setIsAdmin(false);
       } finally {
         setLoading(false);
       }
@@ -65,9 +71,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsLoggedIn(true);
     try {
       const response = await apiClient.get('/users/me');
-      setUserCategoryId(resolveUserCategoryId(response.data as Record<string, unknown>));
+      const categoryId = resolveUserCategoryId(response.data as Record<string, unknown>);
+      setUserCategoryId(categoryId);
+      setIsAdmin(Boolean(response.data?.is_admin) || categoryId === 5);
     } catch {
       setUserCategoryId(null);
+      setIsAdmin(false);
     }
     
     // ログイン成功時にセッション管理を開始
@@ -83,10 +92,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await apiClient.post('/users/logout/', {});
     } catch (error) {
       // ログアウト時のエラーは無視（ネットワークエラーなど）
-      console.warn('Logout request failed, but proceeding with local logout');
+      if (process.env.NODE_ENV === 'development') {
+        console.warn('Logout request failed, but proceeding with local logout');
+      }
     } finally {
       setIsLoggedIn(false);
       setUserCategoryId(null);
+      setIsAdmin(false);
       
       // セッション管理をクリア
       const sessionManager = SessionManager.getInstance();
@@ -95,7 +107,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ isLoggedIn, loading, userCategoryId, login, logout, securityWarnings }}>
+    <AuthContext.Provider value={{ isLoggedIn, loading, userCategoryId, isAdmin, login, logout, securityWarnings }}>
       {children}
     </AuthContext.Provider>
   );
