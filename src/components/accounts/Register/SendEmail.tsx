@@ -11,11 +11,6 @@ const SendEmail = () => {
     const state = location.state as { email?: string } | null;
     return state?.email ?? '';
   }, [location.state]);
-  const pendingApproval = useMemo(() => {
-    const state = location.state as { pendingApproval?: boolean } | null;
-    return Boolean(state?.pendingApproval);
-  }, [location.state]);
-
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -50,11 +45,6 @@ const SendEmail = () => {
         <Typography variant="body1" gutterBottom>
           入力したメールアドレスに届く案内をご確認ください
         </Typography>
-        {pendingApproval && (
-          <Typography variant="body2" color="textSecondary" paragraph>
-            企業会員と医療会員は、メール認証のあとも管理者の承認が終わるまで所属は反映されません。
-          </Typography>
-        )}
         <Typography variant="body2" color="textSecondary" paragraph>
           メールが届かない場合は、迷惑メールフォルダをご確認ください。
         </Typography>

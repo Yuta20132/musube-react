@@ -29,7 +29,8 @@ import EmailIcon from '@mui/icons-material/Email';
 import LockIcon from '@mui/icons-material/Lock';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
-import { isRestrictedCategory, toApiCategoryId } from '../../../utils/categoryAccess';
+import { isUiSelectableMemberCategory, toApiCategoryId } from '../../../utils/categoryAccess';
+import { getPasswordPolicyError, PASSWORD_RULE_TEXT } from '../../../utils/passwordPolicy';
 
 // FormDataの型定義
 interface FormData {
@@ -115,6 +116,11 @@ const Register: React.FC = () => {
                     setError('パスワードが一致していません');
                     return false;
                 }
+                const passwordError = getPasswordPolicyError(formData.password);
+                if (passwordError) {
+                    setError(passwordError);
+                    return false;
+                }
                 break;
             default:
                 break;
@@ -141,6 +147,11 @@ const Register: React.FC = () => {
             setError('パスワードが一致していません');
             return;
         }
+        const passwordError = getPasswordPolicyError(password);
+        if (passwordError) {
+            setError(passwordError);
+            return;
+        }
 
          // memberTypeが2（大学・研究所）の場合、メールアドレスのドメインがac.jpであるかをチェック
         if (memberType === 2) {
@@ -152,6 +163,10 @@ const Register: React.FC = () => {
         }
         try {
             // axiosを使用してサーバーにPOSTリクエストを送信。
+            if (!isUiSelectableMemberCategory(memberType)) {
+                setError('会員種別を選択してください');
+                return;
+            }
             const categoryId = toApiCategoryId(memberType);
             if (!categoryId) {
                 setError('会員種別を選択してください');
@@ -173,7 +188,6 @@ const Register: React.FC = () => {
             navigate('/send-mail', {
                 state: {
                     email,
-                    pendingApproval: isRestrictedCategory(memberType),
                 },
             })
         } catch {
@@ -336,8 +350,6 @@ const Register: React.FC = () => {
                                                 >
                                                     <MenuItem value={1}>一般会員</MenuItem>
                                                     <MenuItem value={2}>大学・研究所会員</MenuItem>
-                                                    <MenuItem value={3}>企業会員</MenuItem>
-                                                    <MenuItem value={4}>医療会員</MenuItem>
                                                 </Select>
                                             </FormControl>
                                         </Grid>
@@ -379,6 +391,7 @@ const Register: React.FC = () => {
                                                 autoComplete="new-password"
                                                 value={formData.password}
                                                 onChange={handleChange}
+                                                helperText={PASSWORD_RULE_TEXT}
                                                 InputProps={{
                                                     startAdornment: (
                                                         <InputAdornment position="start">

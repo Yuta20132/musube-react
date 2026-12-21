@@ -10,8 +10,6 @@ import {
   Person as PersonIcon, 
   Forum as ForumIcon, 
   School as SchoolIcon, 
-  LocalHospital as LocalHospitalIcon, 
-  Business as BusinessIcon, 
   Search as SearchIcon, 
   Gavel as GavelIcon, 
   Settings as SettingsIcon,
@@ -34,13 +32,13 @@ interface ListItem {
 }
 
 const SideBar: React.FC<SideBarProps> = ({ open, onClose }) => {
-  const { isLoggedIn, userCategoryId, isAdmin } = useAuth();
+  const { isLoggedIn, userCategoryId } = useAuth();
 
   const boardIconMap: Record<CategoryId, React.ReactElement> = {
     1: <ForumIcon />,
     2: <SchoolIcon />,
-    3: <BusinessIcon />,
-    4: <LocalHospitalIcon />,
+    3: <ForumIcon />,
+    4: <ForumIcon />,
     5: <SettingsIcon />,
   };
 
@@ -56,7 +54,6 @@ const SideBar: React.FC<SideBarProps> = ({ open, onClose }) => {
     ? [
         { text: 'プロフィール', path: '/profile', icon: <PersonIcon /> },
         { text: 'ユーザ検索', path: '/user-search', icon: <SearchIcon /> },
-        ...(isAdmin ? [{ text: '所属申請', path: '/admin/category-requests', icon: <SettingsIcon /> }] : []),
         { text: 'ポリシー', path: '/policy', icon: <GavelIcon /> },
       ]
     : [{ text: 'ポリシー', path: '/policy', icon: <GavelIcon /> }];

@@ -19,6 +19,7 @@ import LockResetIcon from '@mui/icons-material/LockReset';
 import LockIcon from '@mui/icons-material/Lock';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
+import { getPasswordPolicyError, PASSWORD_RULE_TEXT } from '../../../utils/passwordPolicy';
 
 interface FormData {
     email: string;
@@ -61,8 +62,9 @@ const ResetPassword: React.FC = () => {
             return false;
         }
         
-        if (password.length < 8) {
-            setMessage({ type: 'error', text: 'パスワードは8文字以上で入力してください。' });
+        const passwordError = getPasswordPolicyError(password);
+        if (passwordError) {
+            setMessage({ type: 'error', text: passwordError });
             return false;
         }
         
@@ -184,6 +186,7 @@ const ResetPassword: React.FC = () => {
                                         autoComplete="new-password"
                                         value={formData.password}
                                         onChange={handleChange}
+                                        helperText={PASSWORD_RULE_TEXT}
                                         InputProps={{
                                             startAdornment: (
                                                 <InputAdornment position="start">

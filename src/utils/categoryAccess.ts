@@ -48,6 +48,10 @@ const API_ID_TO_CATEGORY: Record<string, CategoryId> = {
 
 export const ALL_CATEGORY_IDS: CategoryId[] = [1, 2, 3, 4, 5];
 
+export const UI_BOARD_CATEGORY_IDS: CategoryId[] = [1, 2, 5];
+
+export const UI_MEMBER_CATEGORY_IDS: CategoryId[] = [1, 2];
+
 export const RESTRICTED_CATEGORY_IDS: CategoryId[] = [3, 4];
 
 export const isCategoryId = (value: number): value is CategoryId =>
@@ -83,12 +87,17 @@ export const resolveUserCategoryId = (data: Record<string, unknown>): CategoryId
 
 export const getAccessibleCategoryIds = (userCategoryId: CategoryId | null | undefined): CategoryId[] => {
   if (userCategoryId === 5) {
-    return [...ALL_CATEGORY_IDS];
+    return [...UI_BOARD_CATEGORY_IDS];
   }
-  if (userCategoryId === 2 || userCategoryId === 3 || userCategoryId === 4) {
-    return [1, userCategoryId];
+  if (userCategoryId === 2) {
+    return [1, 2];
   }
   return [1];
+};
+
+export const isUiSelectableMemberCategory = (value: unknown): boolean => {
+  const categoryId = parseCategoryId(value);
+  return categoryId === 1 || categoryId === 2;
 };
 
 export const canAccessCategory = (targetCategoryId: CategoryId, userCategoryId: CategoryId | null | undefined): boolean =>

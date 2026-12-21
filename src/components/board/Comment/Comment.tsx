@@ -1,14 +1,15 @@
 // Comment.tsx
 import React from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
 import axios from 'axios';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import CommentForm from './CommentForm';
 import CommentList, { IComment } from './CommentList';
 import { useNotification } from '../../../contexts/NotificationContext';
+import { COMMENT_PAGE_SIZE, nextListOffset } from '../../../utils/listPagination';
 
 interface CommentProps {
-  postId: number;
+  postId: number | string;
   categoryId: number;
 }
 
@@ -24,15 +25,30 @@ const fetchCurrentUser = async (): Promise<string> => {
   return response.data.id;
 };
 
-const fetchComments = async (postId: number): Promise<IComment[]> => {
+const fetchComments = async (
+  postId: number | string,
+  limit: number,
+  offset: number
+): Promise<IComment[]> => {
   const response = await axios.get(`${apiUrl}/posts/${postId}/comments`, {
     withCredentials: true,
     headers: {
       'Content-Type': 'application/json',
     },
+    params: {
+      limit,
+      offset,
+    },
   });
 
-  return response.data.rows.map((row: any) => ({
+  const rows = Array.isArray(response.data.rows) ? response.data.rows : [];
+  return rows.map((row: {
+    comment_id: number | string;
+    user_id: string;
+    user_name?: string;
+    comment_content: string;
+    comment_created_at: string;
+  }) => ({
     id: row.comment_id,
     post_id: postId,
     user_id: row.user_id,
@@ -51,17 +67,29 @@ const Comment: React.FC<CommentProps> = ({ postId, categoryId }) => {
     staleTime: 5 * 60 * 1000,
   });
   const {
-    data: comments = [],
+    data: commentPages,
     isLoading: isCommentsLoading,
     isError: isCommentsError,
-  } = useQuery({
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
     queryKey: ['comments', postId],
-    queryFn: () => fetchComments(postId),
+    queryFn: ({ pageParam }) => fetchComments(postId, COMMENT_PAGE_SIZE, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, pages) =>
+      nextListOffset(
+        pages.reduce((count, page) => count + page.length, 0),
+        lastPage.length,
+        COMMENT_PAGE_SIZE
+      ),
     enabled: Boolean(postId),
   });
 
+  const comments = commentPages?.pages.flat() ?? [];
+
   const deleteCommentMutation = useMutation({
-    mutationFn: async (commentId: number) => {
+    mutationFn: async (commentId: number | string) => {
       await axios.delete(`${apiUrl}/comments`, {
         data: {
           comment_id: commentId,
@@ -81,7 +109,7 @@ const Comment: React.FC<CommentProps> = ({ postId, categoryId }) => {
     },
   });
 
-  const handleDeleteComment = (commentId: number) => {
+  const handleDeleteComment = (commentId: number | string) => {
     if (!window.confirm('このコメントを削除してもよろしいですか？')) {
       return;
     }
@@ -109,6 +137,18 @@ const Comment: React.FC<CommentProps> = ({ postId, categoryId }) => {
         onDeleteComment={handleDeleteComment} 
         currentUserId={currentUserId} 
       />
+      {hasNextPage && (
+        <Box sx={{ display: 'flex', justifyContent: 'center', mb: 2 }}>
+          <Button
+            variant="outlined"
+            size="small"
+            onClick={() => fetchNextPage()}
+            disabled={isFetchingNextPage}
+          >
+            {isFetchingNextPage ? '読み込み中...' : '続きを読む'}
+          </Button>
+        </Box>
+      )}
       <CommentForm
         postId={postId}
         categoryId={categoryId}

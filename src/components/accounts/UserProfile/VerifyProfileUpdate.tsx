@@ -35,13 +35,8 @@ const VerifyProfileUpdate: React.FC = () => {
 
     const verifyProfileUpdate = async () => {
       try {
-        const response = await axios.post(`${apiUrl}/users/verify-profile`, { token });
-        const body = typeof response.data === 'string' ? response.data : '';
-        if (body.includes('管理者の承認')) {
-          setSuccessMessage('メール認証が完了しました。管理者の承認後に所属が更新されます。再度ログインしてください。');
-        } else {
-          setSuccessMessage('プロフィール変更を確認しました。再度ログインしてください。');
-        }
+        await axios.post(`${apiUrl}/users/verify-profile`, { token });
+        setSuccessMessage('プロフィール変更を確認しました。再度ログインしてください。');
         setStatus('success');
       } catch {
         setStatus('error');

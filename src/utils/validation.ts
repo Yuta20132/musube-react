@@ -1,4 +1,5 @@
 // 入力値検証とサニタイズのユーティリティ関数
+import { getPasswordPolicyError } from './passwordPolicy';
 
 // HTMLタグを除去する関数
 export const sanitizeHtml = (input: string): string => {
@@ -24,32 +25,15 @@ export const validateEmail = (email: string): boolean => {
   return emailRegex.test(email.trim());
 };
 
-// パスワードの強度を検証する関数
+// パスワードの長さを API の条件に合わせて検証する関数
 export const validatePassword = (password: string): {
   isValid: boolean;
   errors: string[];
 } => {
-  const errors: string[] = [];
-  
-  if (password.length < 8) {
-    errors.push('パスワードは8文字以上である必要があります');
-  }
-  
-  if (!/[A-Z]/.test(password)) {
-    errors.push('パスワードには大文字を含める必要があります');
-  }
-  
-  if (!/[a-z]/.test(password)) {
-    errors.push('パスワードには小文字を含める必要があります');
-  }
-  
-  if (!/[0-9]/.test(password)) {
-    errors.push('パスワードには数字を含める必要があります');
-  }
-  
+  const error = getPasswordPolicyError(password);
   return {
-    isValid: errors.length === 0,
-    errors
+    isValid: error === null,
+    errors: error ? [error] : [],
   };
 };
 

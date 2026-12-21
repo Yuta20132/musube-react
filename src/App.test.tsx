@@ -1,9 +1,7 @@
-import React from 'react';
-import { render, screen } from '@testing-library/react';
-import App from './App';
+import { getPasswordPolicyError } from './utils/passwordPolicy';
+import { getAccessibleCategoryIds } from './utils/categoryAccess';
 
-test('renders learn react link', () => {
-  render(<App />);
-  const linkElement = screen.getByText(/learn react/i);
-  expect(linkElement).toBeInTheDocument();
+test('password and board rules match the current screen policy', () => {
+  expect(getPasswordPolicyError('short')).not.toBeNull();
+  expect(getAccessibleCategoryIds(3)).toEqual([1]);
 });
