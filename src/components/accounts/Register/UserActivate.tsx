@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import {
   Box,
@@ -11,31 +11,38 @@ import {
   CircularProgress,
   Alert,
 } from '@mui/material';
+import {
+  captureEmailLinkTokenFromLocation,
+  clearEmailLinkToken,
+  runEmailLinkRequest,
+} from '../../../utils/emailLinkToken';
 
 const apiUrl = process.env.REACT_APP_API_URL;
 
 const UserActivate: React.FC = () => {
-  const location = useLocation();
   const navigate = useNavigate();
-
+  const [token] = useState(() => captureEmailLinkTokenFromLocation('/verify'));
   const [activationStatus, setActivationStatus] = useState<'pending' | 'success' | 'error'>('pending');
 
+  const activateUser = useCallback(async () => {
+    if (!token) {
+      setActivationStatus('error');
+      return;
+    }
+
+    setActivationStatus('pending');
+    try {
+      await runEmailLinkRequest('/verify', () => axios.post(`${apiUrl}/users/verify`, { token }));
+      clearEmailLinkToken('/verify');
+      setActivationStatus('success');
+    } catch {
+      setActivationStatus('error');
+    }
+  }, [token]);
+
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const token = params.get('token');
-
-    const activateUser = async () => {
-      try {
-        await axios.post(`${apiUrl}/users/verify`, { token });
-        setActivationStatus('success');
-      } catch (error) {
-        console.error(error);
-        setActivationStatus('error');
-      }
-    };
-
-    activateUser();
-  }, [location.search]);
+    void activateUser();
+  }, [activateUser]);
 
   const handleLoginForm = () => navigate('/login');
 
@@ -72,7 +79,7 @@ const UserActivate: React.FC = () => {
               <Alert severity="error" sx={{ mb: 3 }}>
                 アカウントのアクティベーションに失敗しました。再度お試しください。
               </Alert>
-              <Button variant="outlined" size="large" onClick={() => window.location.reload()} fullWidth>
+              <Button variant="outlined" size="large" onClick={() => void activateUser()} fullWidth>
                 リトライ
               </Button>
             </Box>

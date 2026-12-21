@@ -1,17 +1,20 @@
 // Comment.tsx
-import React from 'react';
-import { Box, Typography } from '@mui/material';
+import React, { useState } from 'react';
+import { Box, Button, Typography } from '@mui/material';
 import axios from 'axios';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import CommentForm from './CommentForm';
 import CommentList, { IComment } from './CommentList';
 import { useNotification } from '../../../contexts/NotificationContext';
+import { getUnauthenticatedAwareMessage } from '../../../utils/apiError';
 
 interface CommentProps {
-  postId: number;
+  postId: string | number;
+  categoryId?: number;
 }
 
 const apiUrl = process.env.REACT_APP_API_URL;
+const COMMENT_PAGE_SIZE = 20;
 
 const fetchCurrentUser = async (): Promise<string> => {
   const response = await axios.get(`${apiUrl}/users/me`, {
@@ -23,44 +26,62 @@ const fetchCurrentUser = async (): Promise<string> => {
   return response.data.id;
 };
 
-const fetchComments = async (postId: number): Promise<IComment[]> => {
+const fetchComments = async (
+  postId: string | number,
+  offset: number
+): Promise<{ comments: IComment[]; rowCount: number }> => {
   const response = await axios.get(`${apiUrl}/posts/${postId}/comments`, {
     withCredentials: true,
     headers: {
       'Content-Type': 'application/json',
     },
+    params: {
+      limit: COMMENT_PAGE_SIZE,
+      offset,
+    },
   });
 
-  return response.data.rows.map((row: any) => ({
-    id: row.comment_id,
-    post_id: postId,
-    user_id: row.user_id,
-    user_name: row.user_name,
-    content: row.comment_content,
-    created_at: row.comment_created_at,
-  }));
+  const rows = Array.isArray(response.data?.rows) ? response.data.rows : [];
+  const rowCount = Number(response.data?.rowCounts);
+  return {
+    comments: rows.map((row: any) => ({
+      id: row.comment_id,
+      post_id: postId,
+      user_id: row.user_id,
+      user_name: row.user_name,
+      content: row.comment_content,
+      created_at: row.comment_created_at,
+    })),
+    rowCount: Number.isFinite(rowCount) ? rowCount : rows.length,
+  };
 };
 
-const Comment: React.FC<CommentProps> = ({ postId }) => {
+const Comment: React.FC<CommentProps> = ({ postId, categoryId = 1 }) => {
   const { showNotification } = useNotification();
   const queryClient = useQueryClient();
+  const [page, setPage] = useState(0);
+  const offset = page * COMMENT_PAGE_SIZE;
   const { data: currentUserId = '' } = useQuery({
     queryKey: ['currentUser'],
     queryFn: fetchCurrentUser,
     staleTime: 5 * 60 * 1000,
   });
   const {
-    data: comments = [],
+    data,
     isLoading: isCommentsLoading,
     isError: isCommentsError,
+    error: commentsError,
   } = useQuery({
-    queryKey: ['comments', postId],
-    queryFn: () => fetchComments(postId),
+    queryKey: ['comments', postId, page],
+    queryFn: () => fetchComments(postId, offset),
     enabled: Boolean(postId),
   });
+  const comments = data?.comments ?? [];
+  const rowCount = data?.rowCount ?? comments.length;
+  const hasNextPage = offset + comments.length < rowCount;
 
   const deleteCommentMutation = useMutation({
-    mutationFn: async (commentId: number) => {
+    mutationFn: async (commentId: string | number) => {
       await axios.delete(`${apiUrl}/comments`, {
         data: {
           comment_id: commentId,
@@ -76,13 +97,12 @@ const Comment: React.FC<CommentProps> = ({ postId }) => {
       showNotification('コメントを削除しました', 'success');
       await queryClient.invalidateQueries({ queryKey: ['comments', postId] });
     },
-    onError: (error) => {
-      console.error('Error deleting comment:', error);
+    onError: () => {
       showNotification('コメントの削除に失敗しました', 'error');
     },
   });
 
-  const handleDeleteComment = (commentId: number) => {
+  const handleDeleteComment = (commentId: string | number) => {
     if (!window.confirm('このコメントを削除してもよろしいですか？')) {
       return;
     }
@@ -102,7 +122,7 @@ const Comment: React.FC<CommentProps> = ({ postId }) => {
       )}
       {isCommentsError && (
         <Typography variant="body2" color="error" sx={{ mb: 1 }}>
-          コメントの取得に失敗しました
+          {getUnauthenticatedAwareMessage(commentsError, 'コメントの取得に失敗しました')}
         </Typography>
       )}
       <CommentList 
@@ -110,9 +130,17 @@ const Comment: React.FC<CommentProps> = ({ postId }) => {
         onDeleteComment={handleDeleteComment} 
         currentUserId={currentUserId} 
       />
+      <Box sx={{ display: 'flex', justifyContent: 'center', gap: 2, mb: 2 }}>
+        <Button variant="outlined" size="small" disabled={page === 0 || isCommentsLoading} onClick={() => setPage((current) => Math.max(current - 1, 0))}>
+          前のコメント
+        </Button>
+        <Button variant="outlined" size="small" disabled={!hasNextPage || isCommentsLoading} onClick={() => setPage((current) => current + 1)}>
+          次のコメント
+        </Button>
+      </Box>
       <CommentForm
         postId={postId}
-        categoryId={1}
+        categoryId={categoryId}
         userId={currentUserId}
       />
     </Box>

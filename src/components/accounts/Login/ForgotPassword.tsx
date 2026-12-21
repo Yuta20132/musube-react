@@ -21,9 +21,8 @@ const ForgotPassword: React.FC = () => {
         }
       )
       setMessage({ type: 'success', text: 'リセットリンクを送信しました。メールをご確認ください。' })
-    } catch (error: any) {
-      console.error(error)
-      setMessage({ type: 'error', text: error.response?.data?.message || '送信に失敗しました。再度お試しください。' })
+    } catch {
+      setMessage({ type: 'error', text: '送信に失敗しました。再度お試しください。' })
     }
   }
 

@@ -3,8 +3,8 @@ import { List, ListItem, ListItemText, Divider, IconButton } from '@mui/material
 import DeleteIcon from '@mui/icons-material/Delete';
 
 export interface IComment {
-    id: number;
-    post_id: number;
+    id: string | number;
+    post_id: string | number;
     user_id: string;
     user_name?: string;
     content: string;
@@ -13,7 +13,7 @@ export interface IComment {
   
   interface CommentListProps {
     comments: IComment[];
-    onDeleteComment?: (commentId: number) => void;
+    onDeleteComment?: (commentId: string | number) => void;
     currentUserId: string;
   }
   const CommentList: React.FC<CommentListProps> = ({ comments, onDeleteComment, currentUserId }) => {

@@ -28,11 +28,11 @@ export class Post {
     title: string;
   }
 export interface Thread {
-    id: number;
+    id: string | number;
     title: string;
     description: string;
     created_at?: string;
     updated_at?: string;
-    user_id?: number;
-    category_id?: number;
+    user_id?: string | number;
+    category_id?: string | number;
 }
