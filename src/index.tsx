@@ -8,6 +8,9 @@ import './index.css';
 import App from './App';
 import theme from './theme';
 import reportWebVitals from './reportWebVitals';
+import { installUnauthorizedRedirect } from './utils/sessionExpiry';
+
+installUnauthorizedRedirect();
 
 const queryClient = new QueryClient();
 

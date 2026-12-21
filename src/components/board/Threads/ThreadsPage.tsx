@@ -24,7 +24,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Thread } from '../typeThreads';
 import { Navigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../../contexts/AuthContext';
-import { BOARD_LABELS, canAccessCategory, CategoryId, getAccessibleCategoryIds, parseCategoryId } from '../../../utils/categoryAccess';
+import { BOARD_LABELS, canAccessCategory, CategoryId, getAccessibleCategoryIds, parseCategoryId, toApiCategoryId } from '../../../utils/categoryAccess';
 
 const apiUrl = process.env.REACT_APP_API_URL;
 
@@ -50,7 +50,7 @@ const ThreadsPage: React.FC = () => {
   } = useQuery({
     queryKey: ['threads', currentCategoryId],
     queryFn: async () => {
-      const response = await axios.get(`${apiUrl}/threads/${currentCategoryId}`, {
+      const response = await axios.get(`${apiUrl}/threads/${toApiCategoryId(currentCategoryId) ?? currentCategoryId}`, {
         params: {
           limit: 10,
           offset: 0,

@@ -11,6 +11,10 @@ const SendEmail = () => {
     const state = location.state as { email?: string } | null;
     return state?.email ?? '';
   }, [location.state]);
+  const pendingApproval = useMemo(() => {
+    const state = location.state as { pendingApproval?: boolean } | null;
+    return Boolean(state?.pendingApproval);
+  }, [location.state]);
 
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [loading, setLoading] = useState(false);
@@ -29,7 +33,7 @@ const SendEmail = () => {
         { email },
         { headers: { 'Content-Type': 'application/json' } }
       );
-      setMessage({ type: 'success', text: '確認メールを再送しました。メールをご確認ください。' });
+      setMessage({ type: 'success', text: 'メールを再送信しました。メールをご確認ください。' });
     } catch {
       setMessage({ type: 'error', text: '再送に失敗しました。時間をおいて再度お試しください。' });
     } finally {
@@ -41,11 +45,16 @@ const SendEmail = () => {
     <Container maxWidth="sm" style={{ textAlign: 'center', marginTop: '50px' }}>
       <Box>
         <Typography variant="h4" gutterBottom>
-          仮登録が完了しました。
+          仮登録の手続きを受け付けました。
         </Typography>
         <Typography variant="body1" gutterBottom>
-          登録されたメールアドレスをご確認ください
+          入力したメールアドレスに届く案内をご確認ください
         </Typography>
+        {pendingApproval && (
+          <Typography variant="body2" color="textSecondary" paragraph>
+            企業会員と医療会員は、メール認証のあとも管理者の承認が終わるまで所属は反映されません。
+          </Typography>
+        )}
         <Typography variant="body2" color="textSecondary" paragraph>
           メールが届かない場合は、迷惑メールフォルダをご確認ください。
         </Typography>

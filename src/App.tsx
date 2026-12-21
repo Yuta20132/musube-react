@@ -23,6 +23,7 @@ import UserProfile from './components/accounts/UserProfile/UserProfile';
 import VerifyProfileUpdate from './components/accounts/UserProfile/VerifyProfileUpdate';
 import ThreadsView from './components/board/Threads/ThreadsView';
 import Policy from './components/Policy/Policy';
+import CategoryRequests from './components/admin/CategoryRequests';
 import theme from './theme';
 const LoadingSpinner: React.FC = () => (
   <Box
@@ -58,8 +59,9 @@ const AppRoutes: React.FC = () => {
               <Route path="/logout" element={<Logout />} />
               <Route path="/verify-profile" element={<VerifyProfileUpdate />} />
               <Route path="/policy" element={<Policy />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
               <Route path="/user-search" element={<Search />} />
+              <Route path="/admin/category-requests" element={<CategoryRequests />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
             </>
           ) : (
             // ゲストユーザー用ルート

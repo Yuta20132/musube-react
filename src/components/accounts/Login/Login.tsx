@@ -15,7 +15,7 @@ import {
     Alert,
     IconButton
 } from '@mui/material';
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import EmailIcon from '@mui/icons-material/Email';
 import LockIcon from '@mui/icons-material/Lock';
 import LoginIcon from '@mui/icons-material/Login';
@@ -31,6 +31,8 @@ interface FormData {
 const Login = () => {
     const { login } = useAuth();
     const { showNotification } = useNotification();
+    const location = useLocation();
+    const sessionExpired = new URLSearchParams(location.search).get('reason') === 'session';
     const [formData, setFormData] = useState<FormData>({
         email: "",
         password: ""
@@ -113,6 +115,11 @@ const Login = () => {
                                     ログイン
                                 </Typography>
                             </Box>
+                            {sessionExpired && !error && (
+                                <Alert severity="warning" sx={{ mb: 2 }}>
+                                    ログイン状態が無効になりました。再度ログインしてください。
+                                </Alert>
+                            )}
                             {error && (
                                 <Alert severity="error" sx={{ mb: 2 }}>
                                     {error}

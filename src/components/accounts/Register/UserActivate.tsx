@@ -65,6 +65,9 @@ const UserActivate: React.FC = () => {
               <Alert severity="success" sx={{ mb: 3 }}>
                 アカウントが正常にアクティベートされました。
               </Alert>
+              <Alert severity="info" sx={{ mb: 3 }}>
+                企業会員または医療会員として申請した場合、メール認証のあとも管理者の承認が終わるまで所属は反映されません。承認までは一般会員として利用できます。
+              </Alert>
               <Button variant="contained" size="large" onClick={handleLoginForm} fullWidth>
                 ログインページへ
               </Button>

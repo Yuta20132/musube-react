@@ -21,7 +21,7 @@ import { Thread } from '../typeThreads';
 import { useNavigate, useParams } from 'react-router-dom';
 import PostView from '../Post/PostView';
 import { useAuth } from '../../../contexts/AuthContext';
-import { getAccessibleCategoryIds } from '../../../utils/categoryAccess';
+import { getAccessibleCategoryIds, parseCategoryId, toApiCategoryId } from '../../../utils/categoryAccess';
 
 const apiUrl = process.env.REACT_APP_API_URL;
 
@@ -49,7 +49,7 @@ const fetchThreadById = async (
   let matchedThread: Thread | undefined;
 
   for (const categoryId of accessibleCategoryIds) {
-    const listResponse = await axios.get(`${apiUrl}/threads/${categoryId}`, {
+    const listResponse = await axios.get(`${apiUrl}/threads/${toApiCategoryId(categoryId) ?? categoryId}`, {
       withCredentials: true,
       headers: {
         'Content-Type': 'application/json',
@@ -125,7 +125,7 @@ const ThreadsView: React.FC = () => {
     );
   }
 
-  const categoryId = thread.category_id ?? 1;
+  const categoryId = parseCategoryId(thread.category_id) ?? 1;
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>

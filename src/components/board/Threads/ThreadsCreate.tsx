@@ -20,7 +20,7 @@ import axios from 'axios';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { SelectChangeEvent } from '@mui/material/Select';
 import { useNotification } from '../../../contexts/NotificationContext';
-import { BOARD_LABELS, CategoryId } from '../../../utils/categoryAccess';
+import { BOARD_LABELS, CategoryId, toApiCategoryId } from '../../../utils/categoryAccess';
 
 interface ThreadsCreateForm {
   onThreadSuccess?: () => void;
@@ -49,7 +49,7 @@ const ThreadsCreate: React.FC<ThreadsCreateForm> = ({
     mutationFn: async (payload: {
       title: string;
       description: string;
-      category_id: number;
+      category_id: string;
     }) => {
       await axios.post(
         `${apiUrl}/threads/`,
@@ -86,7 +86,7 @@ const ThreadsCreate: React.FC<ThreadsCreateForm> = ({
       createThreadMutation.mutate({
         title: title,
         description: description,
-        category_id: Number(memberType),
+        category_id: toApiCategoryId(memberType) ?? memberType,
       });
     }
   };

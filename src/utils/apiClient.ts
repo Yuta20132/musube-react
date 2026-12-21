@@ -1,4 +1,5 @@
 import axios, { AxiosInstance, InternalAxiosRequestConfig } from 'axios';
+import { redirectToLoginAfterUnauthorized, shouldRedirectToLogin } from './sessionExpiry';
 
 const apiUrl = process.env.REACT_APP_API_URL;
 
@@ -57,6 +58,10 @@ apiClient.interceptors.response.use(
     
     if (process.env.NODE_ENV === 'development') {
       console.error('API Error:', error);
+    }
+
+    if (error.response?.status === 401 && shouldRedirectToLogin(String(error.config?.url ?? ''))) {
+      redirectToLoginAfterUnauthorized();
     }
     
     return Promise.reject(error);

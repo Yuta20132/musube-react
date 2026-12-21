@@ -29,6 +29,7 @@ import EmailIcon from '@mui/icons-material/Email';
 import LockIcon from '@mui/icons-material/Lock';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
+import { isRestrictedCategory, toApiCategoryId } from '../../../utils/categoryAccess';
 
 // FormDataの型定義
 interface FormData {
@@ -151,21 +152,30 @@ const Register: React.FC = () => {
         }
         try {
             // axiosを使用してサーバーにPOSTリクエストを送信。
+            const categoryId = toApiCategoryId(memberType);
+            if (!categoryId) {
+                setError('会員種別を選択してください');
+                return;
+            }
             await axios.post(`${apiUrl}/users/register/`, {
                 name : username,
                 email,
                 first_name: firstName,
                 last_name: lastName,
                 institution,
-                category_id:memberType,
+                category_id: categoryId,
                 password,
             }, {
                 headers: {
                     'Content-Type': 'application/json'
                 }
             });
-            //ページ遷移（メールアドレスを状態として渡す）
-            navigate('/send-mail', { state: { email } })
+            navigate('/send-mail', {
+                state: {
+                    email,
+                    pendingApproval: isRestrictedCategory(memberType),
+                },
+            })
         } catch {
             setError('登録中にエラーが発生しました。もう一度お試しください。');
         }
@@ -326,6 +336,8 @@ const Register: React.FC = () => {
                                                 >
                                                     <MenuItem value={1}>一般会員</MenuItem>
                                                     <MenuItem value={2}>大学・研究所会員</MenuItem>
+                                                    <MenuItem value={3}>企業会員</MenuItem>
+                                                    <MenuItem value={4}>医療会員</MenuItem>
                                                 </Select>
                                             </FormControl>
                                         </Grid>

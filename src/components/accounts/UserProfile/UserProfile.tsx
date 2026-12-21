@@ -35,9 +35,11 @@ import {
   School,
 } from '@mui/icons-material';
 import axios from 'axios';
+import { useNavigate } from 'react-router-dom';
 import { getCsrfToken } from '../../../utils/apiClient';
-import { resolveUserCategoryId } from '../../../utils/categoryAccess';
+import { isRestrictedCategory, resolveUserCategoryId, toApiCategoryId } from '../../../utils/categoryAccess';
 import { validateEmail } from '../../../utils/validation';
+import { useAuth } from '../../../contexts/AuthContext';
 
 const apiUrl = process.env.REACT_APP_API_URL;
 
@@ -113,12 +115,14 @@ interface UserProfileProps {
 
 type UserUpdatePayload = Partial<{
   email: string;
-  category_id: number;
+  category_id: string;
   user_name: string;
   first_name: string;
   last_name: string;
   institution: string;
   description: string;
+  password: string;
+  current_password: string;
 }>;
 
 const defaultUserProfile: UserProfileProps = {
@@ -195,6 +199,8 @@ const getCategoryLabel = (categoryId?: number) => {
 };
 
 const UserProfile: React.FC = () => {
+  const navigate = useNavigate();
+  const { logout } = useAuth();
   const [userProfile, setUserProfile] = useState<UserProfileProps>(defaultUserProfile);
   const [initialProfile, setInitialProfile] = useState<UserProfileProps>(defaultUserProfile);
   const [activeTab, setActiveTab] = useState(0);
@@ -202,6 +208,11 @@ const UserProfile: React.FC = () => {
   const [savingNonVerification, setSavingNonVerification] = useState(false);
   const [savingEmail, setSavingEmail] = useState(false);
   const [savingCategory, setSavingCategory] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [emailCurrentPassword, setEmailCurrentPassword] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [nextPassword, setNextPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [emailUpdateMessage, setEmailUpdateMessage] = useState<string | null>(null);
   const [categoryUpdateMessage, setCategoryUpdateMessage] = useState<string | null>(null);
 
@@ -344,10 +355,15 @@ const UserProfile: React.FC = () => {
       alert('更新内容がありません。');
       return;
     }
+    if (!emailCurrentPassword) {
+      alert('現行パスワードを入力してください。');
+      return;
+    }
 
     try {
       setSavingEmail(true);
-      await sendUpdateRequest({ email: nextEmail });
+      await sendUpdateRequest({ email: nextEmail, current_password: emailCurrentPassword });
+      setEmailCurrentPassword('');
       await fetchData(false);
       setEmailUpdateMessage('確認メールを送信しました。メールをご確認ください。');
     } catch {
@@ -369,16 +385,48 @@ const UserProfile: React.FC = () => {
       return;
     }
 
+    const apiCategoryId = toApiCategoryId(userProfile.categoryId);
+    if (!apiCategoryId) {
+      alert('会員種別を選択してください。');
+      return;
+    }
+
     try {
       setSavingCategory(true);
-      await sendUpdateRequest({ category_id: userProfile.categoryId });
+      await sendUpdateRequest({ category_id: apiCategoryId });
       await fetchData(false);
-      setCategoryUpdateMessage('確認メールを送信しました。メールをご確認ください。');
+      setCategoryUpdateMessage(
+        isRestrictedCategory(userProfile.categoryId)
+          ? '確認メールを送信しました。メール認証と管理者の承認後に更新されます。'
+          : '確認メールを送信しました。メール認証後に更新されます。'
+      );
     } catch {
       setCategoryUpdateMessage(null);
       alert('会員種別の更新に失敗しました。時間をおいて再度お試しください。');
     } finally {
       setSavingCategory(false);
+    }
+  };
+
+  const handleSavePasswordChange = async () => {
+    if (!currentPassword || !nextPassword || !confirmPassword) {
+      alert('現行パスワードと新しいパスワードを入力してください。');
+      return;
+    }
+    if (nextPassword !== confirmPassword) {
+      alert('新しいパスワードが一致していません。');
+      return;
+    }
+
+    try {
+      setSavingPassword(true);
+      await sendUpdateRequest({ password: nextPassword, current_password: currentPassword });
+      await logout();
+      navigate('/login?reason=session');
+    } catch {
+      alert('パスワードの更新に失敗しました。現行パスワードを確認してください。');
+    } finally {
+      setSavingPassword(false);
     }
   };
 
@@ -397,7 +445,7 @@ const UserProfile: React.FC = () => {
   }
 
   return (
-    <Container component="main" maxWidth="sm" sx={{ py: 4 }}>
+    <Container component="main" maxWidth="md" sx={{ py: 4 }}>
       <GradientPaper elevation={0}>
         <Typography variant="h4" fontWeight="700" align="center" color="primary" gutterBottom>
           プロフィール
@@ -426,10 +474,11 @@ const UserProfile: React.FC = () => {
 
             <Divider sx={{ my: 2 }} />
 
-            <Tabs value={activeTab} onChange={handleTabChange} variant="fullWidth" sx={{ mb: 2 }}>
+            <Tabs value={activeTab} onChange={handleTabChange} variant="scrollable" scrollButtons="auto" sx={{ mb: 2 }}>
               <Tab label="基本情報" />
               <Tab label="メールアドレス" />
               <Tab label="会員種別" />
+              <Tab label="パスワード" />
             </Tabs>
 
             {activeTab === 0 && (
@@ -526,7 +575,7 @@ const UserProfile: React.FC = () => {
             {activeTab === 1 && (
               <>
                 <Alert severity="warning" sx={{ mb: 2 }}>
-                  メールアドレスの変更はメール認証が必要です。
+                  メールアドレスの変更には現行パスワードとメール認証が必要です。
                 </Alert>
                 {emailUpdateMessage && (
                   <Alert severity="success" sx={{ mb: 2 }}>
@@ -547,6 +596,18 @@ const UserProfile: React.FC = () => {
                         onChange={handleInputChange('email')}
                       />
                     </Box>
+                    <Box sx={{ mt: 2 }}>
+                      <StyledTextField
+                        label="現行パスワード"
+                        type="password"
+                        fullWidth
+                        value={emailCurrentPassword}
+                        variant="outlined"
+                        margin="dense"
+                        autoComplete="current-password"
+                        onChange={(event) => setEmailCurrentPassword(event.target.value)}
+                      />
+                    </Box>
                     <Box sx={{ mt: 1 }}>
                       <Button variant="outlined" onClick={handleSaveEmailChange} disabled={savingEmail}>
                         {savingEmail ? '更新中...' : 'メールアドレスを更新'}
@@ -560,7 +621,7 @@ const UserProfile: React.FC = () => {
             {activeTab === 2 && (
               <>
                 <Alert severity="warning" sx={{ mb: 2 }}>
-                  会員種別の変更はメール認証が必要です。
+                  会員種別の変更はメール認証が必要です。企業会員と医療会員は、メール認証のあとも管理者の承認が終わるまで反映されません。
                 </Alert>
                 {categoryUpdateMessage && (
                   <Alert severity="success" sx={{ mb: 2 }}>
@@ -592,6 +653,58 @@ const UserProfile: React.FC = () => {
                     </Box>
                   </Grid>
                 </Grid>
+              </>
+            )}
+
+            {activeTab === 3 && (
+              <>
+                <Alert severity="warning" sx={{ mb: 2 }}>
+                  パスワードを変更すると、現在のログイン状態は無効になります。変更後は再度ログインしてください。
+                </Alert>
+                <SectionTitle>パスワードの更新</SectionTitle>
+                <Grid container spacing={3}>
+                  <Grid item xs={12}>
+                    <StyledTextField
+                      label="現行パスワード"
+                      type="password"
+                      fullWidth
+                      value={currentPassword}
+                      variant="outlined"
+                      margin="dense"
+                      autoComplete="current-password"
+                      onChange={(event) => setCurrentPassword(event.target.value)}
+                    />
+                  </Grid>
+                  <Grid item xs={12}>
+                    <StyledTextField
+                      label="新しいパスワード"
+                      type="password"
+                      fullWidth
+                      value={nextPassword}
+                      variant="outlined"
+                      margin="dense"
+                      autoComplete="new-password"
+                      onChange={(event) => setNextPassword(event.target.value)}
+                    />
+                  </Grid>
+                  <Grid item xs={12}>
+                    <StyledTextField
+                      label="新しいパスワード（確認）"
+                      type="password"
+                      fullWidth
+                      value={confirmPassword}
+                      variant="outlined"
+                      margin="dense"
+                      autoComplete="new-password"
+                      onChange={(event) => setConfirmPassword(event.target.value)}
+                    />
+                  </Grid>
+                </Grid>
+                <Box sx={{ mt: 1 }}>
+                  <Button variant="outlined" onClick={handleSavePasswordChange} disabled={savingPassword}>
+                    {savingPassword ? '更新中...' : 'パスワードを更新'}
+                  </Button>
+                </Box>
               </>
             )}
           </CardContent>

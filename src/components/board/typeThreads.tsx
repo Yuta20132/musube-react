@@ -34,5 +34,5 @@ export interface Thread {
     created_at?: string;
     updated_at?: string;
     user_id?: number;
-    category_id?: number;
+    category_id?: number | string;
 }
