@@ -37,7 +37,8 @@ import {
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { getCsrfToken } from '../../../utils/apiClient';
-import { isRestrictedCategory, resolveUserCategoryId, toApiCategoryId } from '../../../utils/categoryAccess';
+import { isUiSelectableMemberCategory, resolveUserCategoryId, toApiCategoryId } from '../../../utils/categoryAccess';
+import { getPasswordPolicyError, PASSWORD_RULE_TEXT } from '../../../utils/passwordPolicy';
 import { validateEmail } from '../../../utils/validation';
 import { useAuth } from '../../../contexts/AuthContext';
 
@@ -46,8 +47,6 @@ const apiUrl = process.env.REACT_APP_API_URL;
 const CATEGORY_OPTIONS = [
   { id: 1, label: '一般' },
   { id: 2, label: '大学・研究所' },
-  { id: 3, label: '企業' },
-  { id: 4, label: '医者' },
 ];
 
 const ProfileCard = styled(Card)(() => ({
@@ -215,6 +214,10 @@ const UserProfile: React.FC = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [emailUpdateMessage, setEmailUpdateMessage] = useState<string | null>(null);
   const [categoryUpdateMessage, setCategoryUpdateMessage] = useState<string | null>(null);
+  const [resendingEmail, setResendingEmail] = useState(false);
+  const [resendingCategory, setResendingCategory] = useState(false);
+  const [canResendEmail, setCanResendEmail] = useState(false);
+  const [canResendCategory, setCanResendCategory] = useState(false);
 
   const fetchData = useCallback(async (showSpinner = true) => {
     try {
@@ -292,7 +295,7 @@ const UserProfile: React.FC = () => {
 
   const handleCategoryChange = (event: SelectChangeEvent<string>) => {
     const nextCategoryId = Number(event.target.value);
-    if (!Number.isInteger(nextCategoryId)) {
+    if (!Number.isInteger(nextCategoryId) || (!isUiSelectableMemberCategory(nextCategoryId) && nextCategoryId !== 5)) {
       return;
     }
     setUserProfile((prevProfile) => ({
@@ -366,6 +369,7 @@ const UserProfile: React.FC = () => {
       setEmailCurrentPassword('');
       await fetchData(false);
       setEmailUpdateMessage('確認メールを送信しました。メールをご確認ください。');
+      setCanResendEmail(true);
     } catch {
       setEmailUpdateMessage(null);
       alert('メールアドレスの更新に失敗しました。時間をおいて再度お試しください。');
@@ -374,9 +378,30 @@ const UserProfile: React.FC = () => {
     }
   };
 
+  const handleResendEmailChange = async () => {
+    try {
+      setResendingEmail(true);
+      await axios.post(`${apiUrl}/users/email-resend`, {}, {
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        withCredentials: true,
+      });
+      setEmailUpdateMessage('確認メールを再送しました。メールをご確認ください。');
+    } catch {
+      alert('確認メールの再送に失敗しました。時間をおいて再度お試しください。');
+    } finally {
+      setResendingEmail(false);
+    }
+  };
+
   const handleSaveCategoryChange = async () => {
     setCategoryUpdateMessage(null);
     if (typeof userProfile.categoryId !== 'number') {
+      alert('会員種別を選択してください。');
+      return;
+    }
+    if (!isUiSelectableMemberCategory(userProfile.categoryId) && userProfile.categoryId !== 5) {
       alert('会員種別を選択してください。');
       return;
     }
@@ -395,16 +420,30 @@ const UserProfile: React.FC = () => {
       setSavingCategory(true);
       await sendUpdateRequest({ category_id: apiCategoryId });
       await fetchData(false);
-      setCategoryUpdateMessage(
-        isRestrictedCategory(userProfile.categoryId)
-          ? '確認メールを送信しました。メール認証と管理者の承認後に更新されます。'
-          : '確認メールを送信しました。メール認証後に更新されます。'
-      );
+      setCategoryUpdateMessage('確認メールを送信しました。メール認証後に更新されます。');
+      setCanResendCategory(true);
     } catch {
       setCategoryUpdateMessage(null);
       alert('会員種別の更新に失敗しました。時間をおいて再度お試しください。');
     } finally {
       setSavingCategory(false);
+    }
+  };
+
+  const handleResendCategoryChange = async () => {
+    try {
+      setResendingCategory(true);
+      await axios.post(`${apiUrl}/users/category-resend`, {}, {
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        withCredentials: true,
+      });
+      setCategoryUpdateMessage('確認メールを再送しました。メールをご確認ください。');
+    } catch {
+      alert('確認メールの再送に失敗しました。時間をおいて再度お試しください。');
+    } finally {
+      setResendingCategory(false);
     }
   };
 
@@ -415,6 +454,11 @@ const UserProfile: React.FC = () => {
     }
     if (nextPassword !== confirmPassword) {
       alert('新しいパスワードが一致していません。');
+      return;
+    }
+    const passwordError = getPasswordPolicyError(nextPassword);
+    if (passwordError) {
+      alert(passwordError);
       return;
     }
 
@@ -608,10 +652,15 @@ const UserProfile: React.FC = () => {
                         onChange={(event) => setEmailCurrentPassword(event.target.value)}
                       />
                     </Box>
-                    <Box sx={{ mt: 1 }}>
+                    <Box sx={{ mt: 1, display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                       <Button variant="outlined" onClick={handleSaveEmailChange} disabled={savingEmail}>
                         {savingEmail ? '更新中...' : 'メールアドレスを更新'}
                       </Button>
+                      {canResendEmail && (
+                        <Button variant="text" onClick={handleResendEmailChange} disabled={resendingEmail}>
+                          {resendingEmail ? '再送中...' : '確認メールを再送'}
+                        </Button>
+                      )}
                     </Box>
                   </Grid>
                 </Grid>
@@ -621,7 +670,7 @@ const UserProfile: React.FC = () => {
             {activeTab === 2 && (
               <>
                 <Alert severity="warning" sx={{ mb: 2 }}>
-                  会員種別の変更はメール認証が必要です。企業会員と医療会員は、メール認証のあとも管理者の承認が終わるまで反映されません。
+                  会員種別の変更はメール認証が必要です。
                 </Alert>
                 {categoryUpdateMessage && (
                   <Alert severity="success" sx={{ mb: 2 }}>
@@ -636,9 +685,17 @@ const UserProfile: React.FC = () => {
                       <Select
                         labelId="category-select-label"
                         label="会員種別"
-                        value={String(userProfile.categoryId ?? '')}
+                        displayEmpty
+                        value={
+                          isUiSelectableMemberCategory(userProfile.categoryId) || userProfile.categoryId === 5
+                            ? String(userProfile.categoryId)
+                            : ''
+                        }
                         onChange={handleCategoryChange}
                       >
+                        <MenuItem value="" disabled>
+                          会員種別を選択
+                        </MenuItem>
                         {categoryOptions.map((option) => (
                           <MenuItem key={option.id} value={String(option.id)}>
                             {option.label}
@@ -646,10 +703,15 @@ const UserProfile: React.FC = () => {
                         ))}
                       </Select>
                     </FormControl>
-                    <Box sx={{ mt: 1 }}>
+                    <Box sx={{ mt: 1, display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                       <Button variant="outlined" onClick={handleSaveCategoryChange} disabled={savingCategory}>
                         {savingCategory ? '更新中...' : '会員種別を更新'}
                       </Button>
+                      {canResendCategory && (
+                        <Button variant="text" onClick={handleResendCategoryChange} disabled={resendingCategory}>
+                          {resendingCategory ? '再送中...' : '確認メールを再送'}
+                        </Button>
+                      )}
                     </Box>
                   </Grid>
                 </Grid>
@@ -684,6 +746,7 @@ const UserProfile: React.FC = () => {
                       variant="outlined"
                       margin="dense"
                       autoComplete="new-password"
+                      helperText={PASSWORD_RULE_TEXT}
                       onChange={(event) => setNextPassword(event.target.value)}
                     />
                   </Grid>

@@ -1,4 +1,11 @@
 // セキュリティ関連のユーティリティ関数
+import {
+  PASSWORD_MAX_BYTES,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_RULE_TEXT,
+  passwordByteLength,
+  passwordCharacterCount,
+} from './passwordPolicy';
 
 // CSPのクライアント側設定は行わない（サーバー側で設定してください）
 export const setSecurityHeaders = (): void => {
@@ -93,10 +100,10 @@ export const getPasswordStrength = (password: string): {
   const feedback: string[] = [];
   let score = 0;
   
-  if (password.length >= 8) {
+  if (passwordCharacterCount(password) >= PASSWORD_MIN_LENGTH && passwordByteLength(password) <= PASSWORD_MAX_BYTES) {
     score++;
   } else {
-    feedback.push('8文字以上にしてください');
+    feedback.push(PASSWORD_RULE_TEXT);
   }
   
   if (/[a-z]/.test(password)) {

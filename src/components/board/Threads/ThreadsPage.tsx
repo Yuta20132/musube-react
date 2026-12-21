@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import ThreadsList from './ThreadsList';
 import ThreadsCreate from './ThreadsCreate';
 import { 
@@ -20,11 +20,12 @@ import {
   People as PeopleIcon
 } from '@mui/icons-material';
 import axios from 'axios';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { Thread } from '../typeThreads';
 import { Navigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../../contexts/AuthContext';
 import { BOARD_LABELS, canAccessCategory, CategoryId, getAccessibleCategoryIds, parseCategoryId, toApiCategoryId } from '../../../utils/categoryAccess';
+import { nextListOffset, THREAD_PAGE_SIZE } from '../../../utils/listPagination';
 
 const apiUrl = process.env.REACT_APP_API_URL;
 
@@ -44,16 +45,19 @@ const ThreadsPage: React.FC = () => {
   );
 
   const {
-    data: allThreads = [],
+    data: threadPages,
     isLoading: loading,
     isError: isThreadsError,
-  } = useQuery({
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
     queryKey: ['threads', currentCategoryId],
-    queryFn: async () => {
+    queryFn: async ({ pageParam }) => {
       const response = await axios.get(`${apiUrl}/threads/${toApiCategoryId(currentCategoryId) ?? currentCategoryId}`, {
         params: {
-          limit: 10,
-          offset: 0,
+          limit: THREAD_PAGE_SIZE,
+          offset: pageParam,
         },
         headers: {
           'Content-Type': 'application/json',
@@ -62,8 +66,26 @@ const ThreadsPage: React.FC = () => {
       });
       return Array.isArray(response.data) ? (response.data as Thread[]) : [];
     },
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, pages) =>
+      nextListOffset(
+        pages.reduce((count, page) => count + page.length, 0),
+        lastPage.length,
+        THREAD_PAGE_SIZE
+      ),
     enabled: !shouldRedirect,
   });
+
+  const allThreads = useMemo(
+    () => threadPages?.pages.flat() ?? [],
+    [threadPages]
+  );
+
+  useEffect(() => {
+    if (searchTerm.trim() && hasNextPage && !isFetchingNextPage && !isThreadsError) {
+      void fetchNextPage();
+    }
+  }, [searchTerm, hasNextPage, isFetchingNextPage, isThreadsError, fetchNextPage]);
 
   const threads = useMemo(() => {
     let filteredThreads = [...allThreads];
@@ -89,7 +111,7 @@ const ThreadsPage: React.FC = () => {
         filteredThreads.sort((a, b) => a.title.localeCompare(b.title));
         break;
       case 'popular':
-        filteredThreads.sort((a, b) => (b.id || 0) - (a.id || 0));
+        filteredThreads.sort((a, b) => String(b.id).localeCompare(String(a.id)));
         break;
     }
 
@@ -273,6 +295,18 @@ const ThreadsPage: React.FC = () => {
 
         {/* スレッド一覧 */}
         <ThreadsList threads={threads} loading={loading} />
+
+        {hasNextPage && !searchTerm.trim() && (
+          <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
+            <Button
+              variant="outlined"
+              onClick={() => fetchNextPage()}
+              disabled={isFetchingNextPage}
+            >
+              {isFetchingNextPage ? '読み込み中...' : '続きを読む'}
+            </Button>
+          </Box>
+        )}
       </Container>
     </Box>
   );

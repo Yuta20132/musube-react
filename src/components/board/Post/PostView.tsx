@@ -1,4 +1,4 @@
-import React, { useImperativeHandle, forwardRef, useMemo, useState } from 'react';
+import React, { useEffect, useImperativeHandle, forwardRef, useMemo, useState } from 'react';
 import axios from "axios";
 import {
   Typography,
@@ -11,13 +11,14 @@ import {
   Box,
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Comment from "../Comment/Comment";
 import PostSearch from "./PostSearch";
 import { useNotification } from '../../../contexts/NotificationContext';
+import { nextListOffset, POST_PAGE_SIZE } from '../../../utils/listPagination';
 
 export interface Post  {
-  post_id: number;
+  post_id: number | string;
   post_content: string;
   post_title: string;
   user_id: string;
@@ -64,15 +65,15 @@ const fetchPosts = async (
     },
   });
 
-  return response.data.rows;
+  return Array.isArray(response.data.rows) ? response.data.rows : [];
 };
 
 const PostView = forwardRef<PostViewHandle, Props>(
-  ({ threadId, categoryId = 1, limit = 5, offset = 0 }, ref) => {
+  ({ threadId, categoryId = 1, limit = POST_PAGE_SIZE }, ref) => {
 
   const { showNotification } = useNotification();
   const queryClient = useQueryClient();
-  const [openComments, setOpenComments] = useState<{ [key: number]: boolean }>({});
+  const [openComments, setOpenComments] = useState<{ [key: string]: boolean }>({});
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -82,18 +83,39 @@ const PostView = forwardRef<PostViewHandle, Props>(
     staleTime: 5 * 60 * 1000,
   });
   const {
-    data: allPosts = [],
+    data: postPages,
     isLoading: isPostsLoading,
     isError: isPostsError,
     refetch: refetchPosts,
-  } = useQuery({
-    queryKey: ['posts', threadId, limit, offset],
-    queryFn: async () => {
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
+    queryKey: ['posts', threadId, limit],
+    queryFn: async ({ pageParam }) => {
       if (!threadId) return [];
-      return fetchPosts(threadId, limit, offset);
+      return fetchPosts(threadId, limit, pageParam);
     },
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, pages) =>
+      nextListOffset(
+        pages.reduce((count, page) => count + page.length, 0),
+        lastPage.length,
+        limit
+      ),
     enabled: Boolean(threadId),
   });
+
+  const allPosts = useMemo(
+    () => postPages?.pages.flat() ?? [],
+    [postPages]
+  );
+
+  useEffect(() => {
+    if (searchTerm.trim() && hasNextPage && !isFetchingNextPage && !isPostsError) {
+      void fetchNextPage();
+    }
+  }, [searchTerm, hasNextPage, isFetchingNextPage, isPostsError, fetchNextPage]);
 
   useImperativeHandle(
     ref,
@@ -106,7 +128,7 @@ const PostView = forwardRef<PostViewHandle, Props>(
   );
 
   const deletePostMutation = useMutation({
-    mutationFn: async (postId: number) => {
+    mutationFn: async (postId: number | string) => {
       await axios.delete(`${apiUrl}/posts/`, {
         withCredentials: true,
         headers: {
@@ -131,7 +153,7 @@ const PostView = forwardRef<PostViewHandle, Props>(
     },
   });
 
-  const deletePost = (postId: number) => {
+  const deletePost = (postId: number | string) => {
     if (!window.confirm('この投稿を削除してもよろしいですか？')) {
       return;
     }
@@ -155,10 +177,11 @@ const PostView = forwardRef<PostViewHandle, Props>(
     setSearchTerm(term);
   };
 
-  const toggleComments = (postId: number) => {
+  const toggleComments = (postId: number | string) => {
+    const key = String(postId);
     setOpenComments((prev) => ({
       ...prev,
-      [postId]: !prev[postId],
+      [key]: !prev[key],
     }));
   };
   const error = deleteError || (isPostsError ? '投稿の取得に失敗しました' : null);
@@ -181,7 +204,7 @@ const PostView = forwardRef<PostViewHandle, Props>(
       <List sx={{ mt: 2 }}>
         {!isPostsLoading && filteredPosts.length > 0 ? (
           filteredPosts.map((post) => (
-            <React.Fragment key={post.post_id}>
+            <React.Fragment key={String(post.post_id)}>
               <Card variant="outlined" sx={{ mb: 2, borderRadius: 3, boxShadow: 3 }}>
                 <CardContent>
                   <Typography
@@ -210,7 +233,7 @@ const PostView = forwardRef<PostViewHandle, Props>(
                     onClick={() => toggleComments(post.post_id)}
                     endIcon={<ExpandMoreIcon />}
                   >
-                    {openComments[post.post_id] ? 'コメントを隠す' : 'コメントを表示'}
+                    {openComments[String(post.post_id)] ? 'コメントを隠す' : 'コメントを表示'}
                   </Button>
                   
                   {currentUserId === post.user_id && (
@@ -226,7 +249,7 @@ const PostView = forwardRef<PostViewHandle, Props>(
                     </Button>
                   )}
                 </CardActions>
-                <Collapse in={openComments[post.post_id]} timeout="auto" unmountOnExit>
+                <Collapse in={openComments[String(post.post_id)]} timeout="auto" unmountOnExit>
                   <CardContent>
                     <Comment postId={post.post_id} categoryId={categoryId} />
                   </CardContent>
@@ -240,6 +263,18 @@ const PostView = forwardRef<PostViewHandle, Props>(
           </Typography>
         ) : null}
       </List>
+
+      {hasNextPage && !searchTerm.trim() && (
+        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2 }}>
+          <Button
+            variant="outlined"
+            onClick={() => fetchNextPage()}
+            disabled={isFetchingNextPage}
+          >
+            {isFetchingNextPage ? '読み込み中...' : '続きを読む'}
+          </Button>
+        </Box>
+      )}
     </Box>
   );
 });

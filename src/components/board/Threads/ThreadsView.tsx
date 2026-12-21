@@ -14,64 +14,13 @@ import {
   Forum as ForumIcon,
   Add as AddIcon,
 } from '@mui/icons-material';
-import axios from 'axios';
 import { useQuery } from '@tanstack/react-query';
 import PostForm from '../Post/PostForm';
-import { Thread } from '../typeThreads';
 import { useNavigate, useParams } from 'react-router-dom';
 import PostView from '../Post/PostView';
 import { useAuth } from '../../../contexts/AuthContext';
-import { getAccessibleCategoryIds, parseCategoryId, toApiCategoryId } from '../../../utils/categoryAccess';
-
-const apiUrl = process.env.REACT_APP_API_URL;
-
-type ThreadPostsResponse = {
-  thread_title?: string;
-  thread_description?: string;
-  rows?: unknown;
-};
-
-const fetchThreadById = async (
-  threadId: string,
-  accessibleCategoryIds: number[]
-): Promise<Thread> => {
-  const postsResponse = await axios.get<ThreadPostsResponse>(`${apiUrl}/threads/${threadId}/posts`, {
-    withCredentials: true,
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    params: {
-      limit: 1,
-      offset: 0,
-    },
-  });
-
-  let matchedThread: Thread | undefined;
-
-  for (const categoryId of accessibleCategoryIds) {
-    const listResponse = await axios.get(`${apiUrl}/threads/${toApiCategoryId(categoryId) ?? categoryId}`, {
-      withCredentials: true,
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    });
-    const threads = Array.isArray(listResponse.data) ? (listResponse.data as Thread[]) : [];
-    matchedThread = threads.find((thread) => String(thread.id) === String(threadId));
-    if (matchedThread) {
-      break;
-    }
-  }
-
-  return {
-    id: matchedThread?.id ?? Number(threadId),
-    title: postsResponse.data.thread_title || matchedThread?.title || '',
-    description: postsResponse.data.thread_description || matchedThread?.description || '',
-    category_id: matchedThread?.category_id,
-    created_at: matchedThread?.created_at,
-    updated_at: matchedThread?.updated_at,
-    user_id: matchedThread?.user_id,
-  };
-};
+import { getAccessibleCategoryIds } from '../../../utils/categoryAccess';
+import { fetchThreadById, resolveThreadCategoryId } from '../../../utils/threadLookup';
 
 const ThreadsView: React.FC = () => {
   const navigate = useNavigate();
@@ -125,7 +74,7 @@ const ThreadsView: React.FC = () => {
     );
   }
 
-  const categoryId = parseCategoryId(thread.category_id) ?? 1;
+  const categoryId = resolveThreadCategoryId(thread);
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>

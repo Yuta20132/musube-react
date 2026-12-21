@@ -6,7 +6,7 @@ import { useNotification } from '../../../contexts/NotificationContext';
 import { toApiCategoryId } from '../../../utils/categoryAccess';
 
 interface CommentFormProps {
-  postId: number;
+  postId: number | string;
   categoryId: number;
   onCommentSuccess?: () => void;
 }
