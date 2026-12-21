@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import ThreadsList from './ThreadsList';
 import ThreadsCreate from './ThreadsCreate';
 import { 
@@ -24,9 +24,11 @@ import { useQuery } from '@tanstack/react-query';
 import { Thread } from '../typeThreads';
 import { Navigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../../contexts/AuthContext';
-import { BOARD_LABELS, canAccessCategory, CategoryId, getAccessibleCategoryIds, parseCategoryId } from '../../../utils/categoryAccess';
+import { BOARD_LABELS, canAccessCategory, CategoryId, getAccessibleCategoryIds, parseCategoryId, toApiCategoryId } from '../../../utils/categoryAccess';
+import { getUnauthenticatedAwareMessage } from '../../../utils/apiError';
 
 const apiUrl = process.env.REACT_APP_API_URL;
+const THREAD_PAGE_SIZE = 10;
 
 const ThreadsPage: React.FC = () => {
   const { categoryId } = useParams<{ categoryId: string }>();
@@ -35,6 +37,7 @@ const ThreadsPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [showCreateForm, setShowCreateForm] = useState<boolean>(false);
   const [sortBy, setSortBy] = useState<'newest' | 'popular' | 'alphabetical'>('newest');
+  const [page, setPage] = useState(0);
   const selectedCategoryId = parseCategoryId(categoryId);
   const shouldRedirect = !selectedCategoryId || !canAccessCategory(selectedCategoryId, userCategoryId);
   const currentCategoryId: CategoryId = selectedCategoryId ?? 1;
@@ -47,13 +50,14 @@ const ThreadsPage: React.FC = () => {
     data: allThreads = [],
     isLoading: loading,
     isError: isThreadsError,
+    error: threadsError,
   } = useQuery({
-    queryKey: ['threads', currentCategoryId],
+    queryKey: ['threads', currentCategoryId, page],
     queryFn: async () => {
-      const response = await axios.get(`${apiUrl}/threads/${currentCategoryId}`, {
+      const response = await axios.get(`${apiUrl}/threads/${toApiCategoryId(currentCategoryId)}`, {
         params: {
-          limit: 10,
-          offset: 0,
+          limit: THREAD_PAGE_SIZE,
+          offset: page * THREAD_PAGE_SIZE,
         },
         headers: {
           'Content-Type': 'application/json',
@@ -64,6 +68,12 @@ const ThreadsPage: React.FC = () => {
     },
     enabled: !shouldRedirect,
   });
+
+  const hasNextPage = allThreads.length === THREAD_PAGE_SIZE;
+
+  useEffect(() => {
+    setPage(0);
+  }, [currentCategoryId]);
 
   const threads = useMemo(() => {
     let filteredThreads = [...allThreads];
@@ -89,7 +99,7 @@ const ThreadsPage: React.FC = () => {
         filteredThreads.sort((a, b) => a.title.localeCompare(b.title));
         break;
       case 'popular':
-        filteredThreads.sort((a, b) => (b.id || 0) - (a.id || 0));
+        filteredThreads.sort((a, b) => String(b.id).localeCompare(String(a.id)));
         break;
     }
 
@@ -267,12 +277,32 @@ const ThreadsPage: React.FC = () => {
 
         {isThreadsError && (
           <Typography color="error" sx={{ mb: 3 }}>
-            スレッドの取得に失敗しました
+            {getUnauthenticatedAwareMessage(threadsError, 'スレッドの取得に失敗しました')}
           </Typography>
         )}
 
         {/* スレッド一覧 */}
         <ThreadsList threads={threads} loading={loading} />
+
+        <Stack direction="row" spacing={2} justifyContent="center" sx={{ mt: 4 }}>
+          <Button
+            variant="outlined"
+            disabled={page === 0 || loading}
+            onClick={() => setPage((current) => Math.max(current - 1, 0))}
+          >
+            前のページ
+          </Button>
+          <Typography variant="body2" sx={{ alignSelf: 'center' }}>
+            {page + 1} ページ
+          </Typography>
+          <Button
+            variant="outlined"
+            disabled={!hasNextPage || loading}
+            onClick={() => setPage((current) => current + 1)}
+          >
+            次のページ
+          </Button>
+        </Stack>
       </Container>
     </Box>
   );

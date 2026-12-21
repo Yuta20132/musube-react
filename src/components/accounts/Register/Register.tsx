@@ -29,6 +29,7 @@ import EmailIcon from '@mui/icons-material/Email';
 import LockIcon from '@mui/icons-material/Lock';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
+import { parseCategoryId, toApiCategoryId } from '../../../utils/categoryAccess';
 
 // FormDataの型定義
 interface FormData {
@@ -39,7 +40,7 @@ interface FormData {
     password: string;
     passwordConfirm: string;
     memberType: number;
-    institution: string,
+    institution: string;
 }
 const apiUrl = process.env.REACT_APP_API_URL;
 
@@ -60,7 +61,6 @@ const Register: React.FC = () => {
     const [activeStep, setActiveStep] = useState(0);
     const steps = ['基本情報', '個人情報', '認証情報'];
     const [showPasswords, setShowPasswords] = useState<boolean>(false);
-    console.log(error)
     // フォームの入力値が変更された時に呼び出されるハンドラー。
     const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
         setFormData({
@@ -150,6 +150,12 @@ const Register: React.FC = () => {
                 return;
             }
         }
+        const categoryId = parseCategoryId(memberType);
+        if (!categoryId || (categoryId !== 1 && categoryId !== 2)) {
+            setError('選択できる会員種別は一般会員と大学・研究所会員です。');
+            return;
+        }
+
         try {
             // axiosを使用してサーバーにPOSTリクエストを送信。
             await axios.post(`${apiUrl}/users/register/`, {
@@ -158,7 +164,7 @@ const Register: React.FC = () => {
                 first_name: firstName,
                 last_name: lastName,
                 institution,
-                category_id:memberType,
+                category_id: toApiCategoryId(categoryId),
                 password,
             }, {
                 headers: {
@@ -167,8 +173,7 @@ const Register: React.FC = () => {
             });
             //ページ遷移（メールアドレスを状態として渡す）
             navigate('/send-mail', { state: { email } })
-        } catch (error) {
-            console.error('登録エラー:', error);
+        } catch {
             setError('登録中にエラーが発生しました。もう一度お試しください。');
         }
     };

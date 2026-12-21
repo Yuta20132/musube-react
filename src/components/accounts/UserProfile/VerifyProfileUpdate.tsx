@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import {
   Box,
@@ -12,38 +12,43 @@ import {
   Typography,
 } from '@mui/material';
 import { useAuth } from '../../../contexts/AuthContext';
+import {
+  captureEmailLinkTokenFromLocation,
+  clearEmailLinkToken,
+  runEmailLinkRequest,
+} from '../../../utils/emailLinkToken';
 
 const apiUrl = process.env.REACT_APP_API_URL;
 
 type VerifyStatus = 'pending' | 'success' | 'error' | 'invalid';
 
 const VerifyProfileUpdate: React.FC = () => {
-  const location = useLocation();
   const navigate = useNavigate();
   const { isLoggedIn } = useAuth();
+  const [token] = useState(() => captureEmailLinkTokenFromLocation('/verify-profile'));
   const [status, setStatus] = useState<VerifyStatus>('pending');
 
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const token = params.get('token');
-
+  const verifyProfileUpdate = useCallback(async () => {
     if (!token) {
       setStatus('invalid');
       return;
     }
 
-    const verifyProfileUpdate = async () => {
-      try {
-        await axios.post(`${apiUrl}/users/verify-profile`, { token });
-        setStatus('success');
-      } catch (error) {
-        console.error('verifyProfileUpdate error:', error);
-        setStatus('error');
-      }
-    };
+    setStatus('pending');
+    try {
+      await runEmailLinkRequest('/verify-profile', () =>
+        axios.post(`${apiUrl}/users/verify-profile`, { token })
+      );
+      clearEmailLinkToken('/verify-profile');
+      setStatus('success');
+    } catch {
+      setStatus('error');
+    }
+  }, [token]);
 
-    verifyProfileUpdate();
-  }, [location.search]);
+  useEffect(() => {
+    void verifyProfileUpdate();
+  }, [verifyProfileUpdate]);
 
   const handleMainAction = () => {
     navigate(isLoggedIn ? '/profile' : '/login');
@@ -80,7 +85,7 @@ const VerifyProfileUpdate: React.FC = () => {
           {status === 'invalid' && (
             <Box sx={{ mt: 2 }}>
               <Alert severity="error" sx={{ mb: 3 }}>
-                認証リンクが不正です。URLに token が含まれているか確認してください。
+                認証リンクが不正です。メールのリンクから再度開いてください。
               </Alert>
               <Button variant="outlined" size="large" onClick={handleMainAction} fullWidth>
                 {isLoggedIn ? 'プロフィールへ戻る' : 'ログインページへ'}
@@ -93,7 +98,7 @@ const VerifyProfileUpdate: React.FC = () => {
               <Alert severity="error" sx={{ mb: 3 }}>
                 認証に失敗しました。リンクの有効期限切れ、または既に認証済みの可能性があります。
               </Alert>
-              <Button variant="outlined" size="large" onClick={() => window.location.reload()} fullWidth>
+              <Button variant="outlined" size="large" onClick={() => void verifyProfileUpdate()} fullWidth>
                 リトライ
               </Button>
             </Box>

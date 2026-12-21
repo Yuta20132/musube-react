@@ -12,12 +12,17 @@ import {
     Alert,
     IconButton
 } from '@mui/material';
-import { useLocation, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import axios from 'axios';
 import LockResetIcon from '@mui/icons-material/LockReset';
 import LockIcon from '@mui/icons-material/Lock';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
+import { getApiErrorStatus } from '../../../utils/apiError';
+import {
+    captureEmailLinkTokenFromLocation,
+    clearEmailLinkToken,
+} from '../../../utils/emailLinkToken';
 
 interface FormData {
     email: string;
@@ -28,7 +33,6 @@ interface FormData {
 const apiUrl = process.env.REACT_APP_API_URL;
 
 const ResetPassword: React.FC = () => {
-    const location = useLocation();
     const [formData, setFormData] = useState<FormData>({
         email: "",
         password: "",
@@ -41,7 +45,7 @@ const ResetPassword: React.FC = () => {
     const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
     const navigate = useNavigate();
-    const token = new URLSearchParams(location.search).get('token');
+    const [token] = useState(() => captureEmailLinkTokenFromLocation('/reset-password'));
 
     const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
         setFormData({
@@ -94,6 +98,7 @@ const ResetPassword: React.FC = () => {
                 { email, token, password },
                 { headers: { "Content-Type": "application/json" } }
             );
+            clearEmailLinkToken('/reset-password');
             setMessage({ type: 'success', text: 'パスワードが正常に再設定されました。' });
             
             // 3秒後にログインページに遷移
@@ -101,9 +106,13 @@ const ResetPassword: React.FC = () => {
                 navigate('/login');
             }, 3000);
             
-        } catch (error: any) {
-            console.error(error);
-            setMessage({ type: 'error', text: error.response?.data?.message || 'パスワードの再設定に失敗しました。再度お試しください。' });
+        } catch (error: unknown) {
+            const status = getApiErrorStatus(error);
+            const text =
+                status === 429
+                    ? 'リクエストが多すぎます。しばらくしてから再度お試しください。'
+                    : 'パスワードの再設定に失敗しました。再度お試しください。';
+            setMessage({ type: 'error', text });
         } finally {
             setLoading(false);
         }

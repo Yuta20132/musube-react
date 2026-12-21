@@ -3,9 +3,10 @@ import axios from 'axios';
 import { TextField, Button, Box } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNotification } from '../../../contexts/NotificationContext';
+import { CategoryId, parseCategoryId, toApiCategoryId } from '../../../utils/categoryAccess';
 
 interface CommentFormProps {
-  postId: number;
+  postId: string | number;
   categoryId: number;
   userId?: string;
   onCommentSuccess?: () => void;
@@ -25,11 +26,12 @@ const CommentForm: React.FC<CommentFormProps> = ({
 
   const createCommentMutation = useMutation({
     mutationFn: async (commentContent: string) => {
+      const selectedCategoryId = parseCategoryId(categoryId) ?? (1 as CategoryId);
       await axios.post(
         `${apiUrl}/comments`,
         {
           post_id: postId,
-          category_id: categoryId,
+          category_id: toApiCategoryId(selectedCategoryId),
           content: commentContent,
           user_id: userId,
         },
@@ -47,8 +49,7 @@ const CommentForm: React.FC<CommentFormProps> = ({
       await queryClient.invalidateQueries({ queryKey: ['comments', postId] });
       onCommentSuccess?.();
     },
-    onError: (error) => {
-      console.error('Error posting comment:', error);
+    onError: () => {
       showNotification('コメントの投稿に失敗しました', 'error');
     },
   });

@@ -17,7 +17,7 @@ import PostSearch from "./PostSearch";
 import { useNotification } from '../../../contexts/NotificationContext';
 
 export interface Post  {
-  post_id: number;
+  post_id: string | number;
   post_content: string;
   post_title: string;
   user_id: string;
@@ -26,7 +26,8 @@ export interface Post  {
 };
 
 interface Props {
-  threadId?: number;
+  threadId?: string | number;
+  categoryId?: number;
   limit?: number;
   offset?: number;
 }
@@ -48,7 +49,7 @@ const fetchCurrentUser = async (): Promise<string> => {
 };
 
 const fetchPosts = async (
-  threadId: number,
+  threadId: string | number,
   limit: number,
   offset: number
 ): Promise<Post[]> => {
@@ -67,13 +68,15 @@ const fetchPosts = async (
 };
 
 const PostView = forwardRef<PostViewHandle, Props>(
-  ({ threadId, limit = 5, offset = 0 }, ref) => {
+  ({ threadId, categoryId = 1, limit = 5 }, ref) => {
 
   const { showNotification } = useNotification();
   const queryClient = useQueryClient();
-  const [openComments, setOpenComments] = useState<{ [key: number]: boolean }>({});
+  const [openComments, setOpenComments] = useState<{ [key: string]: boolean }>({});
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+  const offset = page * limit;
 
   const { data: currentUserId = '' } = useQuery({
     queryKey: ['currentUser'],
@@ -105,7 +108,7 @@ const PostView = forwardRef<PostViewHandle, Props>(
   );
 
   const deletePostMutation = useMutation({
-    mutationFn: async (params: { postId: number; userId: string }) => {
+    mutationFn: async (params: { postId: string | number; userId: string }) => {
       await axios.delete(`${apiUrl}/posts/`, {
         withCredentials: true,
         headers: {
@@ -126,13 +129,12 @@ const PostView = forwardRef<PostViewHandle, Props>(
         await queryClient.invalidateQueries({ queryKey: ['posts'] });
       }
     },
-    onError: (error) => {
-      console.error('Error deleting post:', error);
+    onError: () => {
       setDeleteError('投稿の削除に失敗しました');
     },
   });
 
-  const deletePost = (postId: number, userId: string) => {
+  const deletePost = (postId: string | number, userId: string) => {
     if (!window.confirm('この投稿を削除してもよろしいですか？')) {
       return;
     }
@@ -156,10 +158,11 @@ const PostView = forwardRef<PostViewHandle, Props>(
     setSearchTerm(term);
   };
 
-  const toggleComments = (postId: number) => {
+  const toggleComments = (postId: string | number) => {
+    const key = String(postId);
     setOpenComments((prev) => ({
       ...prev,
-      [postId]: !prev[postId],
+      [key]: !prev[key],
     }));
   };
   const error = deleteError || (isPostsError ? '投稿の取得に失敗しました' : null);
@@ -211,7 +214,7 @@ const PostView = forwardRef<PostViewHandle, Props>(
                     onClick={() => toggleComments(post.post_id)}
                     endIcon={<ExpandMoreIcon />}
                   >
-                    {openComments[post.post_id] ? 'コメントを隠す' : 'コメントを表示'}
+                    {openComments[String(post.post_id)] ? 'コメントを隠す' : 'コメントを表示'}
                   </Button>
                   
                   {currentUserId === post.user_id && (
@@ -227,9 +230,9 @@ const PostView = forwardRef<PostViewHandle, Props>(
                     </Button>
                   )}
                 </CardActions>
-                <Collapse in={openComments[post.post_id]} timeout="auto" unmountOnExit>
+                <Collapse in={openComments[String(post.post_id)]} timeout="auto" unmountOnExit>
                   <CardContent>
-                    <Comment postId={post.post_id} />
+                    <Comment postId={post.post_id} categoryId={categoryId} />
                   </CardContent>
                 </Collapse>
               </Card>
@@ -241,6 +244,18 @@ const PostView = forwardRef<PostViewHandle, Props>(
           </Typography>
         ) : null}
       </List>
+      <Box sx={{ display: 'flex', justifyContent: 'center', gap: 2, mt: 2 }}>
+        <Button variant="outlined" disabled={page === 0 || isPostsLoading} onClick={() => setPage((current) => Math.max(current - 1, 0))}>
+          前のページ
+        </Button>
+        <Button
+          variant="outlined"
+          disabled={isPostsLoading || allPosts.length < limit}
+          onClick={() => setPage((current) => current + 1)}
+        >
+          次のページ
+        </Button>
+      </Box>
     </Box>
   );
 });

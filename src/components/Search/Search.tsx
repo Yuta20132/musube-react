@@ -25,17 +25,13 @@ import {
   Search as SearchIcon,
 } from '@mui/icons-material';
 import apiClient from '../../utils/apiClient';
+import { getUnauthenticatedAwareMessage } from '../../utils/apiError';
 import SearchDetailModal from './SearchDetailModal';
 import { SearchResult } from './SearchTypes';
 
 interface SearchApiRow {
-  id?: unknown;
   user_name?: unknown;
   category?: unknown;
-  first_name?: unknown;
-  last_name?: unknown;
-  institution?: unknown;
-  description?: unknown;
 }
 
 interface SearchApiResponse {
@@ -64,24 +60,14 @@ const getCategoryIcon = (category: string) => {
 
 const toSearchResult = (row: SearchApiRow, index: number): SearchResult => {
   const userName = String(row.user_name ?? '').trim();
-  const firstName = String(row.first_name ?? '').trim();
-  const lastName = String(row.last_name ?? '').trim();
   const category = normalizeCategory(String(row.category ?? ''));
-  const fallbackId = `${userName || 'user'}-${index}`;
 
   return {
-    id: String(row.id ?? fallbackId),
+    id: `${userName || 'user'}-${index}`,
     userName,
-    firstName,
-    lastName,
     category,
-    institution: String(row.institution ?? '').trim(),
-    description: String(row.description ?? '').trim(),
   };
 };
-
-const getDisplayName = (result: SearchResult): string =>
-  `${result.lastName} ${result.firstName}`.trim() || result.userName || '未設定ユーザー';
 
 const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -122,12 +108,7 @@ const Search: React.FC = () => {
   const resultCount = rowCount ?? results.length;
 
   const sortedResults = useMemo(
-    () =>
-      [...results].sort((a, b) => {
-        const aName = `${a.lastName}${a.firstName}${a.userName}`;
-        const bName = `${b.lastName}${b.firstName}${b.userName}`;
-        return aName.localeCompare(bName, 'ja');
-      }),
+    () => [...results].sort((a, b) => a.userName.localeCompare(b.userName, 'ja')),
     [results]
   );
 
@@ -136,7 +117,7 @@ const Search: React.FC = () => {
     const trimmed = username.trim();
 
     if (!trimmed) {
-      setError('usernameがありません');
+      setError('ユーザー名を入力してください。');
       setResults([]);
       setRowCount(0);
       setSubmittedQuery('');
@@ -149,7 +130,6 @@ const Search: React.FC = () => {
     try {
       const response = await apiClient.get<SearchApiResponse>('/users/search', {
         params: { username: trimmed },
-        // bulletin_token Cookie を送るために明示
         withCredentials: true,
       });
 
@@ -161,18 +141,8 @@ const Search: React.FC = () => {
       setResults(mapped);
       setRowCount(Number.isFinite(parsedCount) ? parsedCount : mapped.length);
       setSubmittedQuery(trimmed);
-    } catch (requestError: any) {
-      const responseData = requestError?.response?.data;
-      const backendMessage =
-        typeof responseData === 'string'
-          ? responseData
-          : typeof responseData?.message === 'string'
-            ? responseData.message
-            : typeof responseData?.detail === 'string'
-              ? responseData.detail
-              : '';
-
-      setError(backendMessage || '検索中にエラーが発生しました。');
+    } catch (requestError: unknown) {
+      setError(getUnauthenticatedAwareMessage(requestError, '検索中にエラーが発生しました。'));
       setResults([]);
       setRowCount(0);
       setSubmittedQuery(trimmed);
@@ -207,8 +177,7 @@ const Search: React.FC = () => {
           ユーザー検索
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-          `username` を部分一致で検索します。ログイン状態の Cookie を利用するため、`credentials:
-          "include"` で送信されます。
+          ユーザー名の完全一致で検索します。結果にはユーザー名と会員種別だけを表示します。
         </Typography>
 
         <Box component="form" onSubmit={handleSubmit} sx={{ mt: 2.5 }}>
@@ -306,7 +275,7 @@ const Search: React.FC = () => {
                   }}
                   tabIndex={0}
                   role="button"
-                  aria-label={`${getDisplayName(result)} の詳細を表示`}
+                  aria-label={`${result.userName || '未設定ユーザー'} の詳細を表示`}
                 >
                   <CardContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, height: '100%' }}>
                     <Stack direction="row" spacing={1.5} alignItems="center">
@@ -326,10 +295,7 @@ const Search: React.FC = () => {
                       </Box>
                       <Box sx={{ minWidth: 0 }}>
                         <Typography variant="subtitle1" sx={{ fontWeight: 700 }} noWrap>
-                          {getDisplayName(result)}
-                        </Typography>
-                        <Typography variant="body2" color="text.secondary" noWrap>
-                          {highlightText(result.userName, submittedQuery)}
+                          {highlightText(result.userName || '未設定ユーザー', submittedQuery)}
                         </Typography>
                       </Box>
                     </Stack>
@@ -341,27 +307,7 @@ const Search: React.FC = () => {
                         icon={getCategoryIcon(result.category)}
                         label={result.category}
                       />
-                      <Chip
-                        size="small"
-                        variant="outlined"
-                        label={result.institution || '所属機関未設定'}
-                        sx={{ maxWidth: '100%' }}
-                      />
                     </Stack>
-
-                    <Typography
-                      variant="body2"
-                      color="text.secondary"
-                      sx={{
-                        mt: 0.5,
-                        display: '-webkit-box',
-                        overflow: 'hidden',
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: 'vertical',
-                      }}
-                    >
-                      {result.description || '自己紹介は登録されていません。'}
-                    </Typography>
 
                     <Box
                       sx={{

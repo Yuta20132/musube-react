@@ -3,7 +3,6 @@ import {
   Box,
   Button,
   Chip,
-  Divider,
   IconButton,
   Modal,
   Stack,
@@ -46,7 +45,7 @@ const SearchDetailModal: React.FC<SearchDetailModalProps> = ({ open, content, on
       onClose={onClose}
       BackdropProps={{
         sx: {
-          backgroundColor: 'rgba(100, 116, 139, 0.5)', // テーマのgrey.500を使用
+          backgroundColor: 'rgba(100, 116, 139, 0.5)',
         },
       }}
     >
@@ -98,13 +97,8 @@ const SearchDetailModal: React.FC<SearchDetailModalProps> = ({ open, content, on
               </Box>
               <Box sx={{ minWidth: 0 }}>
                 <Typography variant="h5" sx={{ fontWeight: 700, color: 'primary.main' }}>
-                  {content.lastName || content.firstName
-                    ? `${content.lastName} ${content.firstName}`.trim()
-                    : content.userName}
+                  {content.userName || '未設定ユーザー'}
                 </Typography>
-                <Stack direction="row" alignItems="center" spacing={1} sx={{ color: 'text.secondary' }}>
-                  <Typography variant="body2">{content.userName}</Typography>
-                </Stack>
                 <Stack direction="row" spacing={1} sx={{ mt: 1, flexWrap: 'wrap' }}>
                   <Chip
                     variant="outlined"
@@ -113,41 +107,6 @@ const SearchDetailModal: React.FC<SearchDetailModalProps> = ({ open, content, on
                     icon={getCategoryIcon(content.category)}
                   />
                 </Stack>
-              </Box>
-            </Stack>
-
-            <Divider sx={{ my: 3 }} />
-
-            <Stack spacing={2}>
-              <Box>
-                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                  所属機関
-                </Typography>
-                <Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 0.5 }}>
-                  {getCategoryIcon(content.category)}
-                  <Typography variant="body1">
-                    {content.institution || '未設定'}
-                  </Typography>
-                </Stack>
-              </Box>
-              <Box>
-                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                  自己紹介
-                </Typography>
-                <Typography
-                  variant="body2"
-                  sx={{
-                    mt: 0.5,
-                    whiteSpace: 'pre-wrap',
-                    lineHeight: 1.7,
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    borderRadius: 1,
-                    p: 1.5,
-                  }}
-                >
-                  {content.description || '自己紹介は登録されていません。'}
-                </Typography>
               </Box>
             </Stack>
 

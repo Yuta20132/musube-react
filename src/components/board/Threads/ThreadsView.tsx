@@ -17,6 +17,7 @@ import PostForm from '../Post/PostForm';
 import { Thread } from '../typeThreads';
 import { useLocation, useNavigate } from 'react-router-dom';
 import PostView from '../Post/PostView';
+import { parseCategoryId } from '../../../utils/categoryAccess';
 
 const ThreadsView: React.FC = () => {
   const location = useLocation();
@@ -24,6 +25,7 @@ const ThreadsView: React.FC = () => {
   const [showPostForm, setShowPostForm] = useState<boolean>(false);
 
   const thread = (location.state as { thread: Thread })?.thread;
+  const threadCategoryId = parseCategoryId(thread?.category_id) ?? 1;
 
   const handlePostSuccess = () => {
     setShowPostForm(false);
@@ -84,7 +86,7 @@ const ThreadsView: React.FC = () => {
                 variant="contained"
                 size="large"
                 startIcon={<ArrowBackIcon />}
-                onClick={() => navigate(`/threads_page/${thread.category_id ?? 1}`)}
+                onClick={() => navigate(`/threads_page/${threadCategoryId}`)}
                 sx={{
                   bgcolor: 'white',
                   color: 'primary.main',
@@ -144,9 +146,9 @@ const ThreadsView: React.FC = () => {
         {/* Collapsible Post Form */}
         <Collapse in={showPostForm}>
           <Box sx={{ mb: 4 }}>
-            <PostForm
+              <PostForm
               getThreadId={thread.id}
-              categoryId={thread.category_id ?? 1}
+              categoryId={threadCategoryId}
               onPostSuccess={handlePostSuccess}
             />
           </Box>
@@ -154,7 +156,7 @@ const ThreadsView: React.FC = () => {
 
         {/* Posts Display */}
         <Box>
-          <PostView threadId={thread.id} />
+          <PostView threadId={thread.id} categoryId={threadCategoryId} />
         </Box>
       </Container>
     </Box>

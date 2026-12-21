@@ -30,9 +30,8 @@ const SendEmail = () => {
         { headers: { 'Content-Type': 'application/json' } }
       );
       setMessage({ type: 'success', text: '確認メールを再送しました。メールをご確認ください。' });
-    } catch (error: any) {
-      console.error(error);
-      setMessage({ type: 'error', text: error?.response?.data?.message || '再送に失敗しました。時間をおいて再度お試しください。' });
+    } catch {
+      setMessage({ type: 'error', text: '再送に失敗しました。時間をおいて再度お試しください。' });
     } finally {
       setLoading(false);
     }

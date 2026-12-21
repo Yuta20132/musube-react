@@ -36,17 +36,18 @@ import {
 } from '@mui/icons-material';
 import axios from 'axios';
 import { getCsrfToken } from '../../../utils/apiClient';
-import { resolveUserCategoryId } from '../../../utils/categoryAccess';
+import {
+  CATEGORY_LABELS,
+  CategoryId,
+  getSelectableMembershipCategoryIds,
+  isAffiliationUnverifiedCategory,
+  resolveUserCategoryId,
+  toApiCategoryId,
+} from '../../../utils/categoryAccess';
+import { getUnauthenticatedAwareMessage } from '../../../utils/apiError';
 import { validateEmail } from '../../../utils/validation';
 
 const apiUrl = process.env.REACT_APP_API_URL;
-
-const CATEGORY_OPTIONS = [
-  { id: 1, label: '一般' },
-  { id: 2, label: '大学・研究所' },
-  { id: 3, label: '企業' },
-  { id: 4, label: '医者' },
-];
 
 const ProfileCard = styled(Card)(() => ({
   position: 'relative',
@@ -113,7 +114,7 @@ interface UserProfileProps {
 
 type UserUpdatePayload = Partial<{
   email: string;
-  category_id: number;
+  category_id: string;
   user_name: string;
   first_name: string;
   last_name: string;
@@ -184,12 +185,8 @@ const getMemberTypeLabel = (memberType: string) => {
 };
 
 const getCategoryLabel = (categoryId?: number) => {
-  const target = CATEGORY_OPTIONS.find((option) => option.id === categoryId);
-  if (target) {
-    return target.label;
-  }
-  if (categoryId === 5) {
-    return '管理者';
+  if (categoryId === 1 || categoryId === 2 || categoryId === 3 || categoryId === 4 || categoryId === 5) {
+    return CATEGORY_LABELS[categoryId];
   }
   return '';
 };
@@ -233,8 +230,8 @@ const UserProfile: React.FC = () => {
 
       setUserProfile(nextProfile);
       setInitialProfile(nextProfile);
-    } catch (error) {
-      console.error('fetchData error:', error);
+    } catch {
+      // プロフィール取得失敗時は画面側の空状態のままにする
     } finally {
       if (showSpinner) {
         setLoading(false);
@@ -247,14 +244,11 @@ const UserProfile: React.FC = () => {
   }, [fetchData]);
 
   const categoryOptions = useMemo(() => {
-    const options = [...CATEGORY_OPTIONS];
-    if (
-      (userProfile.categoryId === 5 || initialProfile.categoryId === 5) &&
-      !options.some((option) => option.id === 5)
-    ) {
-      options.push({ id: 5, label: '管理者' });
-    }
-    return options;
+    const currentId = (initialProfile.categoryId ?? userProfile.categoryId) as CategoryId | undefined;
+    return getSelectableMembershipCategoryIds(currentId).map((id) => ({
+      id,
+      label: CATEGORY_LABELS[id],
+    }));
   }, [initialProfile.categoryId, userProfile.categoryId]);
 
   const sendUpdateRequest = async (payload: UserUpdatePayload) => {
@@ -323,8 +317,7 @@ const UserProfile: React.FC = () => {
       await fetchData(false);
       alert('プロフィールを更新しました。');
     } catch (error) {
-      console.error('handleSaveNonVerificationChanges error:', error);
-      alert('プロフィールの更新に失敗しました。時間をおいて再度お試しください。');
+      alert(getUnauthenticatedAwareMessage(error, 'プロフィールの更新に失敗しました。時間をおいて再度お試しください。'));
     } finally {
       setSavingNonVerification(false);
     }
@@ -352,9 +345,8 @@ const UserProfile: React.FC = () => {
       await fetchData(false);
       setEmailUpdateMessage('確認メールを送信しました。メールをご確認ください。');
     } catch (error) {
-      console.error('handleSaveEmailChange error:', error);
       setEmailUpdateMessage(null);
-      alert('メールアドレスの更新に失敗しました。時間をおいて再度お試しください。');
+      alert(getUnauthenticatedAwareMessage(error, 'メールアドレスの更新に失敗しました。時間をおいて再度お試しください。'));
     } finally {
       setSavingEmail(false);
     }
@@ -370,16 +362,30 @@ const UserProfile: React.FC = () => {
       alert('更新内容がありません。');
       return;
     }
+    if (
+      userProfile.categoryId === 1 ||
+      userProfile.categoryId === 2 ||
+      userProfile.categoryId === 3 ||
+      userProfile.categoryId === 4 ||
+      userProfile.categoryId === 5
+    ) {
+      if (isAffiliationUnverifiedCategory(userProfile.categoryId) && userProfile.categoryId !== initialProfile.categoryId) {
+        alert('企業・医療カテゴリは所属確認が完了するまで利用できません。');
+        return;
+      }
+    } else {
+      alert('会員種別を選択してください。');
+      return;
+    }
 
     try {
       setSavingCategory(true);
-      await sendUpdateRequest({ category_id: userProfile.categoryId });
+      await sendUpdateRequest({ category_id: toApiCategoryId(userProfile.categoryId as CategoryId) });
       await fetchData(false);
       setCategoryUpdateMessage('確認メールを送信しました。メールをご確認ください。');
     } catch (error) {
-      console.error('handleSaveCategoryChange error:', error);
       setCategoryUpdateMessage(null);
-      alert('会員種別の更新に失敗しました。時間をおいて再度お試しください。');
+      alert(getUnauthenticatedAwareMessage(error, '会員種別の更新に失敗しました。時間をおいて再度お試しください。'));
     } finally {
       setSavingCategory(false);
     }
@@ -563,7 +569,7 @@ const UserProfile: React.FC = () => {
             {activeTab === 2 && (
               <>
                 <Alert severity="warning" sx={{ mb: 2 }}>
-                  会員種別の変更はメール認証が必要です。
+                  会員種別の変更はメール認証が必要です。企業・医療カテゴリは所属確認が完了するまで選択できません。
                 </Alert>
                 {categoryUpdateMessage && (
                   <Alert severity="success" sx={{ mb: 2 }}>

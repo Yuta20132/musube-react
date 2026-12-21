@@ -52,13 +52,7 @@ apiClient.interceptors.response.use(
       // 必要に応じてページリロードやトークン再取得の処理を追加
     }
     
-    // 本番環境では詳細なエラー情報をコンソールに出力しない
-    if (process.env.NODE_ENV === 'development') {
-      console.error('API Error:', error);
-    } else {
-      // 本番環境では一般的なエラーメッセージのみ
-      console.error('An error occurred while processing your request.');
-    }
+    console.error('API request failed');
     
     return Promise.reject(error);
   }

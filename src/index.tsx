@@ -8,6 +8,9 @@ import './index.css';
 import App from './App';
 import theme from './theme';
 import reportWebVitals from './reportWebVitals';
+import { captureEmailLinkTokenFromLocation } from './utils/emailLinkToken';
+
+captureEmailLinkTokenFromLocation();
 
 const queryClient = new QueryClient();
 

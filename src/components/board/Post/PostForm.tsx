@@ -5,8 +5,9 @@ import axios from 'axios';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { validateAndSanitizePost } from '../../../utils/validation';
 import { useNotification } from '../../../contexts/NotificationContext';
+import { CategoryId, parseCategoryId, toApiCategoryId } from '../../../utils/categoryAccess';
 type Props = {
-    getThreadId: number;
+    getThreadId: string | number;
     categoryId?: number;
     onPostSuccess?: () => void;
 }
@@ -22,8 +23,8 @@ const PostForm: React.FC<Props> = ({ getThreadId, categoryId = 1, onPostSuccess 
         mutationFn: async (payload: {
             title: string;
             content: string;
-            thread_id: number;
-            category_id: number;
+            thread_id: string | number;
+            category_id: string;
         }) => {
             await axios.post(`${apiUrl}/posts/`, payload, {
                 withCredentials: true,
@@ -55,11 +56,12 @@ const PostForm: React.FC<Props> = ({ getThreadId, categoryId = 1, onPostSuccess 
             return;
         }
         
+        const selectedCategoryId = parseCategoryId(categoryId) ?? (1 as CategoryId);
         const payload = {
             title: validation.sanitizedTitle,
             content: validation.sanitizedContent,
             thread_id: getThreadId,
-            category_id: categoryId,
+            category_id: toApiCategoryId(selectedCategoryId),
         };
 
         createPostMutation.mutate(payload);
